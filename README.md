@@ -63,12 +63,11 @@ pkg install git nodejs python unzip unrar xz-utils tar -y
 ### 2. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/LocalServers.git
+git clone https://github.com/aksell1800/LocalServers.git
 cd LocalServers
 ```
 
-> Replace `YOUR_USERNAME` with the GitHub account that hosts this repository.
-
+> 67
 ### 3. Start the panel
 
 ```bash
