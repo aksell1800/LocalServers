@@ -1,0 +1,13 @@
+{
+  "name": "localservers",
+  "version": "1.1.0",
+  "description": "LocalServers - Panel Termux: a Pterodactyl-style panel to run Node.js, Python and Minecraft servers on Android",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.15"
+  },
+  "private": true
+}

@@ -1,0 +1,5 @@
+# Runtime data: server files, backups, JDKs and the panel password (config.json)
+data/
+panel.log
+node_modules/
+*.log
