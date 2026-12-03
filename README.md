@@ -215,4 +215,4 @@ LocalServers/
 
 ## License
 
-Add a license of your choice (for example MIT) before publishing.
+MIT
