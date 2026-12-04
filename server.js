@@ -12,10 +12,11 @@ const find=id=>servers.find(s=>s.id===id);
 // ---- resource limits (RAM / CPU cores) ----
 const NCPU=Math.max(1,os.availableParallelism?os.availableParallelism():(os.cpus().length||1));
 const memVal=v=>{v=Math.floor(+v)||0;if(v<0||(v>0&&v<128))throw new Error('Memory limit must be 0 (unlimited) or at least 128 MB');return v};
-const cpuVal=v=>{v=Math.floor(+v)||0;return v<=0||v>=NCPU?0:v};
-const capped=s=>s.cores>0&&s.cores<NCPU;
-const coreCount=s=>capped(s)?s.cores:NCPU;
-const cpuEnv=s=>{if(!capped(s))return{};const n=String(s.cores);return{OMP_NUM_THREADS:n,OPENBLAS_NUM_THREADS:n,MKL_NUM_THREADS:n,UV_THREADPOOL_SIZE:n,GOMAXPROCS:n,RAYON_NUM_THREADS:n}};
+const cpuVal=v=>{v=Math.floor(+v)||0;if(v<0||(v>0&&v<10))throw new Error('CPU limit must be 0 (unlimited) or at least 10%');return v>=NCPU*100?0:v};
+const capped=s=>s.cpuLimit>0&&s.cpuLimit<NCPU*100;
+const coreCount=s=>capped(s)?Math.max(1,Math.ceil(s.cpuLimit/100)):NCPU;
+servers.forEach(s=>{if(s.cores>0&&!s.cpuLimit)s.cpuLimit=s.cores*100;delete s.cores});
+const cpuEnv=s=>{if(!capped(s))return{};const n=String(coreCount(s));return{OMP_NUM_THREADS:n,OPENBLAS_NUM_THREADS:n,MKL_NUM_THREADS:n,UV_THREADPOOL_SIZE:n,GOMAXPROCS:n,RAYON_NUM_THREADS:n}};
 // older Minecraft servers: add the JVM core flag to the saved startup command
 servers.forEach(s=>{if(/\{JAVA\}/.test(s.startup||'')&&!/ActiveProcessorCount/.test(s.startup))s.startup=s.startup.replace(/(-Xmx\{MEM\}M)/,'$1 -XX:ActiveProcessorCount={CORES}')});
 
@@ -48,7 +49,7 @@ setInterval(()=>{for(const id in RT){const rt=RT[id];if(!rt.proc)continue;
 // process group with SIGSTOP/SIGCONT so its average CPU use stays at (cores x 100%).
 setInterval(()=>{for(const id in RT){const rt=RT[id],s=rt.proc&&find(id);if(!s||!capped(s)||rt.paused)continue;
   const g=groupStats(rt.proc.pid),now=Date.now(),th=rt.th;rt.th={t:g.ticks,n:now};if(!th)continue;
-  const cap=s.cores,dt=(now-th.n)/1000,use=(g.ticks-th.t)/100/dt;
+  const cap=s.cpuLimit/100,dt=(now-th.n)/1000,use=(g.ticks-th.t)/100/dt;
   if(dt>0&&use>cap){const pause=Math.min(600,Math.round(dt*1000*(use/cap-1)));
    if(pause>=20){const p=rt.proc;rt.paused=true;try{process.kill(-p.pid,'SIGSTOP')}catch{}
     setTimeout(()=>{try{process.kill(-p.pid,'SIGCONT')}catch{}rt.paused=false;try{const g2=groupStats(p.pid);rt.th={t:g2.ticks,n:Date.now()}}catch{rt.th=null}},pause)}}}},200);
@@ -58,7 +59,7 @@ const ex=(cmd,args)=>new Promise((ok,no)=>{const p=spawn(cmd,args,{stdio:['ignor
 const eulaOK=s=>{const e=mc.EGGS[s.type];if(!e||e.bedrock)return undefined;try{return /eula\s*=\s*true/i.test(fs.readFileSync(path.join(dir(s.id),'eula.txt'),'utf8'))}catch{return false}};
 const DK={};const disk=s=>{const c=DK[s.id]||(DK[s.id]={v:0,t:0});if(Date.now()-c.t>15000){c.t=Date.now();ex('du',['-sk',dir(s.id)]).then(r=>{c.v=(parseInt(r.out)||0)*1024}).catch(()=>{})}return c.v};
 const ip=()=>{for(const l of Object.values(os.networkInterfaces()))for(const a of l||[])if(a.family==='IPv4'&&!a.internal)return a.address;return'127.0.0.1'};
-const info=s=>{const rt=R(s.id);return{...s,cores:s.cores||0,maxCores:NCPU,status:rt.proc?'running':rt.installing?'installing':'offline',cpu:rt.stats?rt.stats.cpu:0,ram:rt.stats?rt.stats.ram:0,disk:disk(s),ip:ip(),eulaOK:eulaOK(s),path:dir(s.id),uptime:rt.proc?Date.now()-rt.started:0}};
+const info=s=>{const rt=R(s.id);return{...s,cpuLimit:s.cpuLimit||0,maxCores:NCPU,status:rt.proc?'running':rt.installing?'installing':'offline',cpu:rt.stats?rt.stats.cpu:0,ram:rt.stats?rt.stats.ram:0,disk:disk(s),ip:ip(),eulaOK:eulaOK(s),path:dir(s.id),uptime:rt.proc?Date.now()-rt.started:0}};
 const TPL={node:{startup:'node index.js',file:'index.js',code:"console.log('Halo dari Node.js di Termux!');\nsetInterval(()=>console.log('tick',new Date().toLocaleTimeString()),5000);\n"},
  python:{startup:'python main.py',file:'main.py',code:"import time\nprint('Halo dari Python di Termux!')\nwhile True:\n    print('tick', time.strftime('%H:%M:%S'))\n    time.sleep(5)\n"}};
 
@@ -107,12 +108,12 @@ http.createServer(async(req,res)=>{
   if(parts.length===2){
     if(req.method==='GET')return send(res,200,servers.map(info));
     const id=crypto.randomBytes(4).toString('hex'),type=(TPL[b.type]||mc.EGGS[b.type])?b.type:'node',t=TPL[type]||TPL.custom;if(mc.EGGS[type]&&!b.version)throw new Error('Select a Minecraft version');
-    const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,limit:memVal(b.limit),cores:cpuVal(b.cores),desc:String(b.desc||'').slice(0,120),env:{},schedules:[]};
+    const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[]};
     fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);servers.push(s);s.eula=!!b.eula;if(mc.EGGS[type]){s.mcver=b.version;runInstall(s,b.version,s.eula)}save();return send(res,200,info(s));}
   const s=find(parts[2]);if(!s)return send(res,404,'Server not found','text/plain');const id=s.id,act=parts[3];
   if(!act){
     if(req.method==='DELETE'){await stop(s,'SIGKILL');servers=servers.filter(x=>x!==s);save();fs.rmSync(path.join(SV,id),{recursive:true,force:true});delete RT[id];return send(res,200,{ok:1});}
-    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cores!=null)s.cores=cpuVal(b.cores);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
+    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cpuLimit!=null)s.cpuLimit=cpuVal(b.cpuLimit);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
     return send(res,200,info(s));}
   if(act==='eula'){fs.writeFileSync(path.join(dir(id),'eula.txt'),'eula=true\n');s.eula=true;save();return send(res,200,{ok:1});}
   if(act==='addons'){const t=q.get('type');if(req.method==='GET')return send(res,200,await mc.search(s,t,q.get('q')));return send(res,200,{message:await mc.addon(s,t,b.project,dir(id))});}
