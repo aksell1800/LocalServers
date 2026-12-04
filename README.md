@@ -10,7 +10,7 @@
   </tr>
   <tr>
     <td><img src="screenshots/242649.jpg" alt="Dashboard" width="260"></td>
-    <td><img src="screenshots/242650.jpg" alt="Create Server with RAM and CPU cores limit" width="260"></td>
+    <td><img src="screenshots/242650.jpg" alt="Create Server with RAM and CPU limit" width="260"></td>
     <td><img src="screenshots/242647.jpg" alt="Node page: device name, memory, storage, architecture" width="260"></td>
   </tr>
 </table>
@@ -26,7 +26,9 @@ No database, no `npm install`, no external dependencies — just Node.js.
 
 - **Dashboard** with live status, CPU, memory and disk usage per server
 - **Live console** with command input and real-time CPU / memory graphs
-- **Resource limits** — set **RAM** and **CPU cores** when creating a server, and **edit them anytime** in *Settings → Resources*
+- **Resource limits** — set a **RAM** limit and a custom **CPU limit (%)** when creating a server, and **edit them anytime** in *Settings → Resources*
+- **Runtime** — how long a server has been running, shown as `y` years, `m` months, `w` weeks, `d` days, `h` hours, `m` minutes, `s` seconds
+- **Dark / light mode** — a real toggle switch in the top bar; your choice is remembered
 - **Node page** — device name, memory usage, storage usage and CPU architecture (ARM 64/32 Bit) at a glance
 - **File manager** — edit, upload, download, rename, move, copy, compress and extract (`zip`, `rar`, `tar`, `gz`, `xz`)
 - **Backups** (`.tar.gz`, last 10 kept) and **Schedules** (cron: start / stop / restart / command / backup)
@@ -67,7 +69,6 @@ git clone https://github.com/aksell1800/LocalServers.git
 cd LocalServers
 ```
 
-> 67
 ### 3. Start the panel
 
 ```bash
@@ -140,12 +141,12 @@ Detach with `Ctrl+B` then `D`. Re-attach later with `tmux attach -t panel`.
 
 ---
 
-## Resource limits (RAM & CPU cores)
+## Resource limits (RAM & CPU %)
 
 Set them in **Create Server**, or change them later in **Server → Settings → Resources**.
 
 - **RAM limit (MB)** — `0` means unlimited, otherwise at least `128`. For Java servers it sets `-Xmx`; for every server the panel stops the process if its memory goes over the limit.
-- **CPU cores** — choose how many cores the server may use (`All cores` = no limit). The CPU graph and server list show usage against the cap, where **100% = 1 core**.
+- **CPU limit (%)** — type any value (for example `50`, `150`, `300`) or tap a preset; `0` / `Unlimited` = no limit. **100% = 1 core**, so the maximum is *cores × 100%*. The server page, graph and server list show `usage% / limit%`. Older servers that used a whole-core limit are converted automatically (1 core = 100%).
 
 Notes:
 
@@ -215,4 +216,4 @@ LocalServers/
 
 ## License
 
-MIT
+Add a license of your choice (for example MIT) before publishing.
