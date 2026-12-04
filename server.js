@@ -2,13 +2,37 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),{spawn}=require('child_process'),os=require('os'),mc=require('./mc');
 const PORT=+process.env.PORT||3000,ROOT=path.join(__dirname,'data'),SV=path.join(ROOT,'servers'),DB=path.join(ROOT,'servers.json'),CFG=path.join(ROOT,'config.json');
 fs.mkdirSync(SV,{recursive:true});
-let cfg;try{cfg=JSON.parse(fs.readFileSync(CFG))}catch{cfg={password:process.env.PANEL_PASSWORD||crypto.randomBytes(4).toString('hex')};fs.writeFileSync(CFG,JSON.stringify(cfg));}
+// ---- accounts (username + password, roles: admin / member) ----
+const USERS=path.join(ROOT,'users.json'),SESS=path.join(ROOT,'sessions.json'),SESS_MS=365*864e5;
+let cfg={};try{cfg=JSON.parse(fs.readFileSync(CFG))}catch{}
+const hashPw=(pw,salt=crypto.randomBytes(16).toString('hex'))=>({salt,hash:crypto.scryptSync(String(pw),salt,32).toString('hex')});
+const pwOK=(u,pw)=>{try{return crypto.timingSafeEqual(Buffer.from(u.hash,'hex'),crypto.scryptSync(String(pw),u.salt,32))}catch{return false}};
+const wr=(f,d)=>fs.writeFileSync(f,JSON.stringify(d,null,1),{mode:0o600});
+let users=[];try{users=JSON.parse(fs.readFileSync(USERS))}catch{}
+const saveUsers=()=>wr(USERS,users);
+let newAdminPw=null;
+if(!users.length){ // first run, or upgrade from the old single-password panel: the old password becomes the 'admin' account
+  let pw=cfg.password||process.env.PANEL_PASSWORD;if(!pw)pw=newAdminPw=crypto.randomBytes(4).toString('hex');
+  users.push({id:crypto.randomBytes(4).toString('hex'),username:'admin',role:'admin',created:Date.now(),...hashPw(pw)});saveUsers();}
+if(cfg.password){delete cfg.password;wr(CFG,cfg)}
+const sh=t=>crypto.createHash('sha256').update(t).digest('hex');
+let sess={};try{sess=JSON.parse(fs.readFileSync(SESS))}catch{}
+for(const k in sess)if(sess[k].exp<Date.now()||!users.some(u=>u.id===sess[k].uid))delete sess[k];
+const saveSess=()=>wr(SESS,sess);saveSess();
+const dropSessions=(uid,keep)=>{for(const k in sess)if(sess[k].uid===uid&&k!==keep)delete sess[k];saveSess()};
+const pub=u=>({id:u.id,username:u.username,role:u.role});
+const admins=()=>users.filter(u=>u.role==='admin').length;
+const UNAME=/^[A-Za-z0-9_.-]{3,24}$/,PWMIN=6;
+const FAIL={},blocked=ip=>{const f=FAIL[ip];return !!f&&f.n>=8&&Date.now()-f.t<300000},fail=ip=>{const f=FAIL[ip]||(FAIL[ip]={n:0,t:0});if(Date.now()-f.t>300000)f.n=0;f.n++;f.t=Date.now()};
 let servers=[];try{servers=JSON.parse(fs.readFileSync(DB))}catch{}
 const save=()=>fs.writeFileSync(DB,JSON.stringify(servers,null,1));
-const sessions=new Set(),RT={};
+const RT={};
 const R=id=>RT[id]||(RT[id]={proc:null,log:[],clients:new Set(),stats:null,started:0,last:null});
 const dir=id=>path.join(SV,id,'files');
 const find=id=>servers.find(s=>s.id===id);
+// access: admins see every server; members only see servers they were assigned to (servers without a user list stay visible to all members)
+const canSee=(u,s)=>u.role==='admin'||!Array.isArray(s.users)||s.users.includes(u.id);
+const cleanUsers=l=>[...new Set((Array.isArray(l)?l:[]).map(String))].filter(id=>users.some(u=>u.id===id));
 // ---- resource limits (RAM / CPU cores) ----
 const NCPU=Math.max(1,os.availableParallelism?os.availableParallelism():(os.cpus().length||1));
 const memVal=v=>{v=Math.floor(+v)||0;if(v<0||(v>0&&v<128))throw new Error('Memory limit must be 0 (unlimited) or at least 128 MB');return v};
@@ -78,6 +102,8 @@ async function task(s,t){const rt=R(s.id);t.last=Date.now();
 let lastMin=-1;setInterval(()=>{const d=new Date(),m=Math.floor(d/60000);if(m===lastMin)return;lastMin=m;for(const s of servers)for(const t of s.schedules||[])if(t.enabled&&cronOK(t.cron,d))task(s,t)},15000);
 const safe=(id,p)=>{const base=dir(id),t=path.resolve(base,'.'+path.sep+(p||''));if(t!==base&&!t.startsWith(base+path.sep))throw new Error('Invalid path');return t};
 const cookie=r=>(r.headers.cookie||'').split(/;\s*/).map(x=>x.split('=')).find(x=>x[0]==='sid');
+const auth=r=>{const c=cookie(r);if(!c)return null;const e=sess[sh(c[1])];if(!e||e.exp<Date.now())return null;return users.find(u=>u.id===e.uid)||null};
+const deny=res=>send(res,403,'You do not have permission to do that','text/plain');
 const send=(res,c,d,t='application/json')=>{res.writeHead(c,{'Content-Type':t,'Cache-Control':'no-store'});res.end(typeof d==='string'||Buffer.isBuffer(d)?d:JSON.stringify(d))};
 
 // ---- Node (device) info ----
@@ -92,29 +118,51 @@ http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x'),parts=u.pathname.split('/').filter(Boolean),q=u.searchParams;
   if(!parts.length)return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html')),'text/html; charset=utf-8');
   if(parts[0]!=='api')return send(res,404,'not found','text/plain');
-  if(req.method==='PUT'&&parts[1]==='servers'&&parts[3]==='file'){const c=cookie(req);if(!c||!sessions.has(c[1]))return send(res,401,'unauthorized','text/plain');
-    const s=find(parts[2]);if(!s)return send(res,404,'Server not found','text/plain');const p=safe(s.id,q.get('path'));fs.mkdirSync(path.dirname(p),{recursive:true});
+  if(req.method==='PUT'&&parts[1]==='servers'&&parts[3]==='file'){if(!auth(req))return send(res,401,'unauthorized','text/plain');
+    const s=find(parts[2]),pu=auth(req);if(!s||!canSee(pu,s))return send(res,404,'Server not found','text/plain');const p=safe(s.id,q.get('path'));fs.mkdirSync(path.dirname(p),{recursive:true});
     const w=fs.createWriteStream(p);req.pipe(w);w.on('finish',()=>send(res,200,{ok:1}));w.on('error',e=>send(res,400,e.message,'text/plain'));return;}
   const chunks=[];await new Promise(r=>{req.on('data',d=>chunks.push(d));req.on('end',r)});
   const raw=Buffer.concat(chunks);let b={};if((req.headers['content-type']||'').includes('json')&&raw.length)b=JSON.parse(raw);
-  if(parts[1]==='login'){if(b.password!==cfg.password)return send(res,403,'Wrong password','text/plain');
-    const t=crypto.randomBytes(16).toString('hex');sessions.add(t);res.setHeader('Set-Cookie','sid='+t+'; Path=/; HttpOnly; SameSite=Strict');return send(res,200,{ok:1});}
-  const c=cookie(req);if(!c||!sessions.has(c[1]))return send(res,401,'unauthorized','text/plain');
-  if(parts[1]==='logout'){sessions.delete(c[1]);return send(res,200,{ok:1})}
-  if(parts[1]==='password'){if(b.old!==cfg.password||String(b.new||'').length<4)return send(res,400,'Wrong current password, or new password is too short (min 4)','text/plain');cfg.password=String(b.new);fs.writeFileSync(CFG,JSON.stringify(cfg));return send(res,200,{ok:1})}
-  if(parts[1]==='node')return send(res,200,nodeInfo());
+  if(parts[1]==='panel'&&req.method==='GET')return send(res,200,{name:cfg.name||'LOCAL/SERVERS'});
+  if(parts[1]==='login'){const ip=req.socket.remoteAddress||'?';if(blocked(ip))return send(res,429,'Too many failed attempts. Try again in a few minutes.','text/plain');
+    const un=String(b.username||'').trim().toLowerCase(),u=users.find(x=>x.username.toLowerCase()===un);
+    if(!u||!pwOK(u,b.password)){fail(ip);return send(res,403,'Wrong username or password','text/plain')}
+    delete FAIL[ip];const t=crypto.randomBytes(24).toString('hex');sess[sh(t)]={uid:u.id,created:Date.now(),exp:Date.now()+SESS_MS};saveSess();
+    res.setHeader('Set-Cookie','sid='+t+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+SESS_MS/1000);return send(res,200,pub(u));}
+  const me=auth(req);if(!me)return send(res,401,'unauthorized','text/plain');const ck=sh(cookie(req)[1]),isAdmin=me.role==='admin',sinfo=s=>{const o=info(s);if(!isAdmin)delete o.users;return o};
+  if(parts[1]==='panel'){if(!isAdmin)return deny(res);const n=String(b.name||'').trim().slice(0,30);if(!n)throw new Error('Panel name cannot be empty');cfg.name=n;wr(CFG,cfg);return send(res,200,{name:n})}
+  if(parts[1]==='logout'){delete sess[ck];saveSess();res.setHeader('Set-Cookie','sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{ok:1})}
+  if(parts[1]==='me')return send(res,200,pub(me));
+  if(parts[1]==='password'){if(!pwOK(me,b.old)||String(b.new||'').length<PWMIN)return send(res,400,'Wrong current password, or new password is too short (min '+PWMIN+')','text/plain');Object.assign(me,hashPw(String(b.new)));saveUsers();dropSessions(me.id,ck);return send(res,200,{ok:1})}
+  if(parts[1]==='users'){if(!isAdmin)return deny(res);
+    const list=()=>users.map(u=>({...pub(u),created:u.created||0,online:Object.values(sess).some(e=>e.uid===u.id)}));
+    if(parts.length===2){
+      if(req.method==='GET')return send(res,200,list());
+      const un=String(b.username||'').trim();if(!UNAME.test(un))throw new Error('Username: 3-24 characters, letters, numbers, . _ - only');
+      if(users.some(x=>x.username.toLowerCase()===un.toLowerCase()))throw new Error('Username already taken');
+      if(String(b.password||'').length<PWMIN)throw new Error('Password is too short (min '+PWMIN+')');
+      users.push({id:crypto.randomBytes(4).toString('hex'),username:un,role:b.role==='admin'?'admin':'member',created:Date.now(),...hashPw(b.password)});saveUsers();return send(res,200,list());}
+    const u=users.find(x=>x.id===parts[2]);if(!u)throw new Error('Account not found');
+    if(req.method==='DELETE'){if(u.id===me.id)throw new Error('You cannot delete your own account');users=users.filter(x=>x!==u);saveUsers();dropSessions(u.id);servers.forEach(x=>{if(Array.isArray(x.users))x.users=x.users.filter(i=>i!==u.id)});save();return send(res,200,list())}
+    if(req.method==='PATCH'){
+      if(b.role!=null){const r=b.role==='admin'?'admin':'member';if(r!=='admin'&&u.role==='admin'&&admins()<=1)throw new Error('There must be at least one admin');u.role=r}
+      if(b.password!=null){if(String(b.password).length<PWMIN)throw new Error('Password is too short (min '+PWMIN+')');Object.assign(u,hashPw(String(b.password)));dropSessions(u.id,u.id===me.id?ck:null)}
+      saveUsers();return send(res,200,list());}
+    return send(res,404,'not found','text/plain');}
+  if(parts[1]==='node'){if(!isAdmin)return deny(res);return send(res,200,nodeInfo())}
   if(parts[1]==='mc')return send(res,200,await mc.versions(q.get('egg')));
   if(parts[1]!=='servers')return send(res,404,'not found','text/plain');
   if(parts.length===2){
-    if(req.method==='GET')return send(res,200,servers.map(info));
+    if(req.method==='GET')return send(res,200,servers.filter(x=>canSee(me,x)).map(sinfo));
+    if(!isAdmin)return deny(res);
     const id=crypto.randomBytes(4).toString('hex'),type=(TPL[b.type]||mc.EGGS[b.type])?b.type:'node',t=TPL[type]||TPL.custom;if(mc.EGGS[type]&&!b.version)throw new Error('Select a Minecraft version');
-    const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[]};
-    fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);servers.push(s);s.eula=!!b.eula;if(mc.EGGS[type]){s.mcver=b.version;runInstall(s,b.version,s.eula)}save();return send(res,200,info(s));}
-  const s=find(parts[2]);if(!s)return send(res,404,'Server not found','text/plain');const id=s.id,act=parts[3];
+    const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[],users:cleanUsers(b.users)};
+    fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);servers.push(s);s.eula=!!b.eula;if(mc.EGGS[type]){s.mcver=b.version;runInstall(s,b.version,s.eula)}save();return send(res,200,sinfo(s));}
+  const s=find(parts[2]);if(!s||!canSee(me,s))return send(res,404,'Server not found','text/plain');const id=s.id,act=parts[3];
   if(!act){
     if(req.method==='DELETE'){await stop(s,'SIGKILL');servers=servers.filter(x=>x!==s);save();fs.rmSync(path.join(SV,id),{recursive:true,force:true});delete RT[id];return send(res,200,{ok:1});}
-    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cpuLimit!=null)s.cpuLimit=cpuVal(b.cpuLimit);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
-    return send(res,200,info(s));}
+    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cpuLimit!=null)s.cpuLimit=cpuVal(b.cpuLimit);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.users!=null){if(!isAdmin)return deny(res);s.users=cleanUsers(b.users)}if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
+    return send(res,200,sinfo(s));}
   if(act==='eula'){fs.writeFileSync(path.join(dir(id),'eula.txt'),'eula=true\n');s.eula=true;save();return send(res,200,{ok:1});}
   if(act==='addons'){const t=q.get('type');if(req.method==='GET')return send(res,200,await mc.search(s,t,q.get('q')));return send(res,200,{message:await mc.addon(s,t,b.project,dir(id))});}
   if(act==='mcversion'){if(!mc.EGGS[s.type])throw new Error('Not a Minecraft server');if(R(id).proc||R(id).installing)throw new Error('Stop the server first');runInstall(s,b.version,s.eula);return send(res,200,{ok:1});}
@@ -169,5 +217,5 @@ http.createServer(async(req,res)=>{
   if(act==='rename'){fs.renameSync(p,safe(id,b.to));return send(res,200,{ok:1});}
   send(res,404,'not found','text/plain');
  }catch(e){try{send(res,400,e.message,'text/plain')}catch{}}
-}).listen(PORT,'0.0.0.0',()=>{console.log('\nLocal Servers running at http://localhost:'+PORT+'\nPassword: '+cfg.password+'\n');servers.filter(s=>s.auto).forEach(s=>run(s,s.startup));});
+}).listen(PORT,'0.0.0.0',()=>{console.log('\nLocal Servers running at http://localhost:'+PORT+(newAdminPw?'\nFirst login -> username: admin   password: '+newAdminPw+'\n':'\n'));servers.filter(s=>s.auto).forEach(s=>run(s,s.startup));});
 process.on('SIGINT',()=>{for(const id in RT)if(RT[id].proc)kill(RT[id].proc,'SIGTERM');setTimeout(()=>process.exit(),500)});
