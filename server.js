@@ -23,7 +23,11 @@ const dropSessions=(uid,keep)=>{for(const k in sess)if(sess[k].uid===uid&&k!==ke
 const pub=u=>({id:u.id,username:u.username,role:u.role});
 const admins=()=>users.filter(u=>u.role==='admin').length;
 const UNAME=/^[A-Za-z0-9_.-]{3,24}$/,PWMIN=6;
-const FAIL={},blocked=ip=>{const f=FAIL[ip];return !!f&&f.n>=8&&Date.now()-f.t<300000},fail=ip=>{const f=FAIL[ip]||(FAIL[ip]={n:0,t:0});if(Date.now()-f.t>300000)f.n=0;f.n++;f.t=Date.now()};
+// login throttling: counted per client IP + username (one account's typos can no longer lock everyone out)
+const FAIL={},LOCK_N=8,LOCK_MS=300000;
+const clientIp=r=>{const a=r.socket.remoteAddress||'?';return /^(::1|127\.|::ffff:127\.)/.test(a)?String(r.headers['cf-connecting-ip']||(r.headers['x-forwarded-for']||'').split(',')[0].trim()||a):a};
+const blocked=k=>{const f=FAIL[k];return !!f&&f.n>=LOCK_N&&Date.now()-f.t<LOCK_MS},left=k=>Math.max(1,Math.ceil((LOCK_MS-(Date.now()-FAIL[k].t))/60000));
+const fail=k=>{if(Object.keys(FAIL).length>2000)for(const x in FAIL)if(Date.now()-FAIL[x].t>LOCK_MS)delete FAIL[x];const f=FAIL[k]||(FAIL[k]={n:0,t:0});if(Date.now()-f.t>LOCK_MS)f.n=0;f.n++;f.t=Date.now()};
 let servers=[];try{servers=JSON.parse(fs.readFileSync(DB))}catch{}
 const save=()=>fs.writeFileSync(DB,JSON.stringify(servers,null,1));
 const RT={};
@@ -124,10 +128,10 @@ http.createServer(async(req,res)=>{
   const chunks=[];await new Promise(r=>{req.on('data',d=>chunks.push(d));req.on('end',r)});
   const raw=Buffer.concat(chunks);let b={};if((req.headers['content-type']||'').includes('json')&&raw.length)b=JSON.parse(raw);
   if(parts[1]==='panel'&&req.method==='GET')return send(res,200,{name:cfg.name||'LOCAL/SERVERS'});
-  if(parts[1]==='login'){const ip=req.socket.remoteAddress||'?';if(blocked(ip))return send(res,429,'Too many failed attempts. Try again in a few minutes.','text/plain');
-    const un=String(b.username||'').trim().toLowerCase(),u=users.find(x=>x.username.toLowerCase()===un);
-    if(!u||!pwOK(u,b.password)){fail(ip);return send(res,403,'Wrong username or password','text/plain')}
-    delete FAIL[ip];const t=crypto.randomBytes(24).toString('hex');sess[sh(t)]={uid:u.id,created:Date.now(),exp:Date.now()+SESS_MS};saveSess();
+  if(parts[1]==='login'){const un=String(b.username||'').trim().toLowerCase(),k=clientIp(req)+'|'+un;if(blocked(k))return send(res,429,'Too many failed attempts for this account. Try again in '+left(k)+' minute(s).','text/plain');
+    const u=users.find(x=>x.username.toLowerCase()===un);
+    if(!u||!pwOK(u,b.password)){fail(k);return send(res,403,'Wrong username or password','text/plain')}
+    delete FAIL[k];const t=crypto.randomBytes(24).toString('hex');sess[sh(t)]={uid:u.id,created:Date.now(),exp:Date.now()+SESS_MS};saveSess();
     res.setHeader('Set-Cookie','sid='+t+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+SESS_MS/1000);return send(res,200,pub(u));}
   const me=auth(req);if(!me)return send(res,401,'unauthorized','text/plain');const ck=sh(cookie(req)[1]),isAdmin=me.role==='admin',sinfo=s=>{const o=info(s);if(!isAdmin)delete o.users;return o};
   if(parts[1]==='panel'){if(!isAdmin)return deny(res);const n=String(b.name||'').trim().slice(0,30);if(!n)throw new Error('Panel name cannot be empty');cfg.name=n;wr(CFG,cfg);return send(res,200,{name:n})}

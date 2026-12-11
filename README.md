@@ -38,7 +38,7 @@ No database, no `npm install`, no external dependencies — just Node.js.
   - The correct Java version is installed automatically (without touching your system Java)
   - **Add-ons** tab: install plugins, mods and resource packs from [Modrinth](https://modrinth.com), filtered by your server version
 - Auto-start servers when the panel (or the phone) boots
-- Password login, change password from the *Account* page
+- **Accounts** — username + password login, two roles (**Admin** / **Member**), and the login is remembered per device/browser (stays signed in until you press *Logout*)
 
 ---
 
@@ -65,9 +65,11 @@ pkg install git nodejs python unzip unrar xz-utils tar -y
 ### 2. Clone the repository
 
 ```bash
-git clone https://github.com/aksell1800/LocalServers.git
+git clone https://github.com/YOUR_USERNAME/LocalServers.git
 cd LocalServers
 ```
+
+> Replace `YOUR_USERNAME` with the GitHub account that hosts this repository.
 
 ### 3. Start the panel
 
@@ -75,11 +77,11 @@ cd LocalServers
 node server.js
 ```
 
-The terminal prints the address and your **login password**:
+On the very first run the terminal prints the address and the first **admin login**:
 
 ```
 Local Servers running at http://localhost:3000
-Password: a1b2c3d4
+First login -> username: admin   password: a1b2c3d4
 ```
 
 ### 4. Open the panel
@@ -91,7 +93,7 @@ http://localhost:3000
 ```
 
 To open it from another device on the same Wi-Fi, use the phone's IP address instead, for example `http://192.168.1.20:3000`.
-The password is also saved in `data/config.json`.
+Accounts are stored (passwords hashed) in `data/users.json`.
 
 ---
 
@@ -136,8 +138,26 @@ Detach with `Ctrl+B` then `D`. Re-attach later with `tmux attach -t panel`.
 | Option | Example | Description |
 | --- | --- | --- |
 | `PORT` | `PORT=8080 node server.js` | Change the panel port (default `3000`) |
-| `PANEL_PASSWORD` | `PANEL_PASSWORD=mypass node server.js` | Set the password before the first run |
+| `PANEL_PASSWORD` | `PANEL_PASSWORD=mypass node server.js` | Password of the first `admin` account (only used when no accounts exist yet) |
 | `DEVICE_NAME` | `DEVICE_NAME=my-phone node server.js` | Override the name shown on the **Node** page |
+
+---
+
+## Accounts & roles
+
+Sign in with a **username** and **password**. The login is saved in the browser of each device, so you stay signed in after closing the browser (up to one year, or until you press **Logout**). Every device has its own session.
+
+| | Admin | Member |
+| --- | :---: | :---: |
+| Server List: open and manage existing servers (console, files, backups, schedules, settings…) | ✅ | ✅ |
+| **Create** new servers | ✅ | ❌ |
+| **Node** page | ✅ | ❌ |
+| **Users** page (add / delete accounts, change role, reset password) | ✅ | ❌ |
+| Change own password (*Account*) | ✅ | ✅ |
+
+Admins manage accounts in **Users**: add an account, choose *Member* or *Admin* in the list at any time, reset a password or delete an account. At least one admin must always exist, and you cannot delete your own account.
+
+Upgrading from an older version: your old panel password automatically becomes the password of the `admin` account.
 
 ---
 
@@ -185,7 +205,7 @@ The device name is your Termux username by default. Set `DEVICE_NAME` to show a 
 
 ```
 LocalServers/
-├── server.js          # Panel backend (HTTP API, process manager, monitoring, CPU/RAM limits)
+├── server.js          # Panel backend (HTTP API, accounts & roles, process manager, monitoring, CPU/RAM limits)
 ├── mc.js              # Minecraft helpers (versions, installers, Java, Modrinth add-ons)
 ├── public/
 │   └── index.html     # Web interface (single file)
@@ -196,22 +216,25 @@ LocalServers/
 └── README.md
 ```
 
-`data/` (servers, backups, config, JDKs) is created automatically on the first run.
+`data/` (servers, backups, accounts, sessions, JDKs) is created automatically on the first run.
 
 ---
 
 ## Security
 
-- The panel listens on all network interfaces (`0.0.0.0`) and is protected only by a password. Use it on trusted networks and do not expose the port to the internet.
-- Change the generated password in **Account** after your first login.
-- Never commit the `data/` folder — it contains your password and server files (already covered by `.gitignore`).
+- The panel listens on all network interfaces (`0.0.0.0`) and is protected only by account passwords (stored hashed with scrypt; 8 wrong logins from one address block further attempts for 5 minutes). Use it on trusted networks and do not expose the port to the internet.
+- Change the generated admin password in **Account** after your first login. Only give **Admin** to people you fully trust: admins can run commands on your phone through server startup commands.
+- Never commit the `data/` folder — it contains accounts, login sessions and server files (already covered by `.gitignore`).
 
 ## Troubleshooting
 
+- **Forgot the admin password** — stop the panel, delete `data/users.json` and `data/sessions.json`, then start again. A new `admin` account is created (password from `PANEL_PASSWORD`, or a new one printed in the terminal). Other accounts must be added again; your servers are untouched.
 - **Server stops with "RAM limit exceeded"** — raise the RAM limit in *Settings → Resources*.
 - **Java not found / install failed** — run `pkg install openjdk-17` (or `openjdk-21`) manually and press **Reinstall**.
 - **Panel stops when the screen turns off** — run `termux-wake-lock` and disable battery optimization for Termux.
 
 ---
 
-## MIT LICENSE
+## License
+
+Add a license of your choice (for example MIT) before publishing.
