@@ -65,11 +65,10 @@ pkg install git nodejs python unzip unrar xz-utils tar -y
 ### 2. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/LocalServers.git
+git clone https://github.com/aksell1800/LocalServers.git
 cd LocalServers
 ```
 
-> Replace `YOUR_USERNAME` with the GitHub account that hosts this repository.
 
 ### 3. Start the panel
 
@@ -122,6 +121,24 @@ node server.js
 
 Detach with `Ctrl+B` then `D`. Re-attach later with `tmux attach -t panel`.
 
+## Terminal command: `server`
+
+Run the panel with short commands from anywhere in Termux. Install it once from the project folder:
+
+```bash
+sh install-command.sh
+```
+
+| Command | What it does |
+|---|---|
+| `server start` | Starts the panel in the background, then prints the web link, the admin username and password, and the command list. You get your `$` prompt back right away. |
+| `server stop` | Stops the panel and every server it started. |
+| `server restart` | Stop, then start. |
+| `server status` | Shows whether the panel is running, with the links and the password. |
+| `server log` | Shows the last log lines (`server log -f` follows them live). |
+
+The admin password shown is the one generated on the first start. It is kept in `data/admin-password.txt` (readable only by you, never pushed to Git) and is removed automatically as soon as you change the admin password, after which the banner says `(the password you set)`.
+
 ## Auto-start when the phone boots
 
 1. Install **Termux:Boot** from the same source as Termux (F-Droid / GitHub) and open it once.
@@ -161,7 +178,25 @@ Upgrading from an older version: your old panel password automatically becomes t
 
 ---
 
-## Resource limits (RAM & CPU %)
+## Telegram bot (optional)
+
+Create accounts and servers from Telegram.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy the token.
+2. Run `sh install-command.sh` again, then `server bot <TOKEN> <OWNER_ID>` and `server restart`. Your ID can be read from [@userinfobot](https://t.me/userinfobot).
+3. Send `/start` to your bot.
+
+Commands: `/start`, `/cancel`, `/id`, and for the owner `/allow <ID>` and `/disallow <ID>`.
+
+The owner can assign a server to any account. Allowed users can only assign servers to accounts they created, and must set RAM, CPU and disk limits (max 4096 MB, 400%, 10240 MB). Accounts made by the bot are always **Member**.
+
+**Security:** a member can change the startup command of their server in the web panel, which runs commands on your phone. Only `/allow` people you fully trust.
+
+---
+
+## Resource limits (RAM, CPU % & disk)
+
+**Disk limit** (MB, 0 = unlimited) is a soft limit: uploads and starts are refused when it is reached, and a running server that exceeds it is stopped. Backups are not counted. Only admins can change it in the web panel.
 
 Set them in **Create Server**, or change them later in **Server → Settings → Resources**.
 
@@ -234,7 +269,3 @@ LocalServers/
 - **Panel stops when the screen turns off** — run `termux-wake-lock` and disable battery optimization for Termux.
 
 ---
-
-## License
-
-Add a license of your choice (for example MIT) before publishing.

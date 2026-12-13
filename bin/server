@@ -1,0 +1,63 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# server - control the Local Servers panel from Termux.  Installed by install-command.sh
+DIR="__DIR__"
+PORT="${PORT:-3000}"
+PIDF="$DIR/data/panel.pid"; LOG="$DIR/panel.log"; PWF="$DIR/data/admin-password.txt"
+G="$(printf '\033[32m')"; R="$(printf '\033[31m')"; Y="$(printf '\033[33m')"; C="$(printf '\033[36m')"; B="$(printf '\033[1m')"; D="$(printf '\033[2m')"; N="$(printf '\033[0m')"
+
+pid_running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; }
+is_up() { curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/api/panel" 2>/dev/null; }
+find_pid() { if pid_running; then cat "$PIDF"; else pgrep -f "node server.js" | head -1; fi; }
+lan_ip() {
+  node -e "try{const o=require('os').networkInterfaces();for(const k in o)for(const a of o[k])if(a.family==='IPv4'&&!a.internal){console.log(a.address);process.exit()}}catch(e){}" 2>/dev/null | head -1
+}
+commands() {
+  printf '%sLIST COMMAND:%s\n' "$B" "$N"
+  printf '  %sserver start%s   - Turn on the service\n' "$G" "$N"
+  printf '  %sserver stop%s    - Turn off the service\n' "$R" "$N"
+  printf '  %sserver restart%s - Restart the service\n' "$Y" "$N"
+  printf '  %sserver status%s  - Show links, password and state\n' "$C" "$N"
+  printf '  %sserver log%s     - Show the latest log lines (add -f to follow)\n' "$C" "$N"
+  printf '  %sserver bot%s     - Set up the Telegram bot: server bot <TOKEN> <OWNER_ID>\n' "$C" "$N"
+}
+banner() {
+  ip="$(lan_ip)"
+  printf '\n  %sLocal Servers is running%s\n\n' "$G$B" "$N"
+  printf '  Web link       : %shttp://localhost:%s%s\n' "$C" "$PORT" "$N"
+  [ -n "$ip" ] && printf '  Network link   : %shttp://%s:%s%s\n' "$C" "$ip" "$PORT" "$N"
+  printf '  Admin username : admin\n'
+  if [ -f "$PWF" ]; then printf '  Password admin : %s%s%s\n' "$Y" "$(cat "$PWF")" "$N"
+  else printf '  Password admin : %s(the password you set)%s\n' "$D" "$N"; fi
+  printf '\n'; commands; printf '\n'
+}
+start() {
+  if pid_running || is_up; then printf '%sThe service is already running.%s\n' "$Y" "$N"; banner; return 0; fi
+  command -v node >/dev/null 2>&1 || { printf '%sNode.js is not installed. Run: pkg install nodejs%s\n' "$R" "$N"; return 1; }
+  [ -f "$DIR/server.js" ] || { printf '%sCannot find %s/server.js%s\n' "$R" "$DIR" "$N"; return 1; }
+  command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
+  mkdir -p "$DIR/data"; cd "$DIR" || return 1
+  printf 'Starting Local Servers'
+  nohup node server.js >> "$LOG" 2>&1 &
+  echo $! > "$PIDF"
+  i=0; while [ $i -lt 40 ]; do is_up && break; pid_running || break; printf '.'; sleep 0.5; i=$((i+1)); done; printf '\n'
+  if is_up; then banner; else printf '%sThe service did not start. Last log lines:%s\n' "$R" "$N"; tail -n 15 "$LOG"; return 1; fi
+}
+stop() {
+  p="$(find_pid)"
+  if [ -z "$p" ]; then printf '%sThe service is not running.%s\n' "$Y" "$N"; rm -f "$PIDF"; return 0; fi
+  printf 'Stopping Local Servers'; kill -TERM "$p" 2>/dev/null
+  i=0; while [ $i -lt 20 ] && kill -0 "$p" 2>/dev/null; do printf '.'; sleep 0.5; i=$((i+1)); done
+  kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null
+  rm -f "$PIDF"; printf '\n  %sThe service is stopped.%s\n\n' "$R" "$N"; commands; printf '\n'
+}
+case "$1" in
+  start) start ;;
+  stop) stop ;;
+  restart) stop; start ;;
+  status) if is_up; then banner; else printf '\n  %sThe service is not running.%s\n\n' "$R" "$N"; commands; printf '\n'; fi ;;
+  bot) if [ -z "$2" ] || [ -z "$3" ]; then printf 'Usage: server bot <TOKEN> <OWNER_ID>\n'; exit 1; fi
+    mkdir -p "$DIR/data"; (umask 077; node -e 'const fs=require("fs"),[f,token,owner]=process.argv.slice(1);let c={};try{c=JSON.parse(fs.readFileSync(f))}catch{}fs.writeFileSync(f,JSON.stringify({...c,token,owner},null,1),{mode:0o600})' "$DIR/data/telegram.json" "$2" "$3") && printf 'Bot saved. Run: server restart\n' ;;
+  log) shift; if [ "$1" = "-f" ]; then tail -f "$LOG"; else tail -n 40 "$LOG"; fi ;;
+  ""|help|-h|--help) commands ;;
+  *) printf 'Unknown command: %s\n\n' "$1"; commands; exit 1 ;;
+esac

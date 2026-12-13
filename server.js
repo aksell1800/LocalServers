@@ -1,11 +1,12 @@
 // Local Servers - panel ala Pterodactyl untuk Termux (tanpa dependency, cuma Node.js)
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),{spawn}=require('child_process'),os=require('os'),mc=require('./mc');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),{spawn}=require('child_process'),os=require('os'),mc=require('./mc'),startBot=require('./telegram');
 const PORT=+process.env.PORT||3000,ROOT=path.join(__dirname,'data'),SV=path.join(ROOT,'servers'),DB=path.join(ROOT,'servers.json'),CFG=path.join(ROOT,'config.json');
 fs.mkdirSync(SV,{recursive:true});
 // ---- accounts (username + password, roles: admin / member) ----
-const USERS=path.join(ROOT,'users.json'),SESS=path.join(ROOT,'sessions.json'),SESS_MS=365*864e5;
+const ADMPW=path.join(ROOT,'admin-password.txt'),USERS=path.join(ROOT,'users.json'),SESS=path.join(ROOT,'sessions.json'),SESS_MS=365*864e5;
 let cfg={};try{cfg=JSON.parse(fs.readFileSync(CFG))}catch{}
 const hashPw=(pw,salt=crypto.randomBytes(16).toString('hex'))=>({salt,hash:crypto.scryptSync(String(pw),salt,32).toString('hex')});
+const forgetPw=u=>{if(u.username==='admin')try{fs.unlinkSync(ADMPW)}catch{}}; // the saved first-run password is removed once it is changed
 const pwOK=(u,pw)=>{try{return crypto.timingSafeEqual(Buffer.from(u.hash,'hex'),crypto.scryptSync(String(pw),u.salt,32))}catch{return false}};
 const wr=(f,d)=>fs.writeFileSync(f,JSON.stringify(d,null,1),{mode:0o600});
 let users=[];try{users=JSON.parse(fs.readFileSync(USERS))}catch{}
@@ -13,7 +14,7 @@ const saveUsers=()=>wr(USERS,users);
 let newAdminPw=null;
 if(!users.length){ // first run, or upgrade from the old single-password panel: the old password becomes the 'admin' account
   let pw=cfg.password||process.env.PANEL_PASSWORD;if(!pw)pw=newAdminPw=crypto.randomBytes(4).toString('hex');
-  users.push({id:crypto.randomBytes(4).toString('hex'),username:'admin',role:'admin',created:Date.now(),...hashPw(pw)});saveUsers();}
+  users.push({id:crypto.randomBytes(4).toString('hex'),username:'admin',role:'admin',created:Date.now(),...hashPw(pw)});saveUsers();if(newAdminPw)try{fs.writeFileSync(ADMPW,newAdminPw+'\n',{mode:0o600})}catch{}}
 if(cfg.password){delete cfg.password;wr(CFG,cfg)}
 const sh=t=>crypto.createHash('sha256').update(t).digest('hex');
 let sess={};try{sess=JSON.parse(fs.readFileSync(SESS))}catch{}
@@ -23,6 +24,11 @@ const dropSessions=(uid,keep)=>{for(const k in sess)if(sess[k].uid===uid&&k!==ke
 const pub=u=>({id:u.id,username:u.username,role:u.role});
 const admins=()=>users.filter(u=>u.role==='admin').length;
 const UNAME=/^[A-Za-z0-9_.-]{3,24}$/,PWMIN=6;
+// shared by the web API and the Telegram bot
+const checkUsername=v=>{const un=String(v||'').trim();if(!UNAME.test(un))throw new Error('Username: 3-24 characters, letters, numbers, . _ - only');
+  if(users.some(x=>x.username.toLowerCase()===un.toLowerCase()))throw new Error('Username already taken');return un};
+function createAccount(b,tg){const un=checkUsername(b.username);if(String(b.password||'').length<PWMIN)throw new Error('Password is too short (min '+PWMIN+')');
+  const u={id:crypto.randomBytes(4).toString('hex'),username:un,role:b.role==='admin'?'admin':'member',created:Date.now(),...(tg?{tg}:{}),...hashPw(b.password)};users.push(u);saveUsers();return u}
 // login throttling: counted per client IP + username (one account's typos can no longer lock everyone out)
 const FAIL={},LOCK_N=8,LOCK_MS=300000;
 const clientIp=r=>{const a=r.socket.remoteAddress||'?';return /^(::1|127\.|::ffff:127\.)/.test(a)?String(r.headers['cf-connecting-ip']||(r.headers['x-forwarded-for']||'').split(',')[0].trim()||a):a};
@@ -41,6 +47,11 @@ const cleanUsers=l=>[...new Set((Array.isArray(l)?l:[]).map(String))].filter(id=
 const NCPU=Math.max(1,os.availableParallelism?os.availableParallelism():(os.cpus().length||1));
 const memVal=v=>{v=Math.floor(+v)||0;if(v<0||(v>0&&v<128))throw new Error('Memory limit must be 0 (unlimited) or at least 128 MB');return v};
 const cpuVal=v=>{v=Math.floor(+v)||0;if(v<0||(v>0&&v<10))throw new Error('CPU limit must be 0 (unlimited) or at least 10%');return v>=NCPU*100?0:v};
+const diskVal=v=>{v=Math.floor(+v)||0;if(v<0||(v>0&&v<100))throw new Error('Disk limit must be 0 (unlimited) or at least 100 MB');return v};
+// disk limit (soft): measured with du, blocks new writes and stops a server that goes over
+const used=async s=>(parseInt((await ex('du',['-sk',dir(s.id)])).out)||0)*1024;
+async function room(s,extra=0){if(!s.diskLimit)return;const n=await used(s)+extra;if(extra?n>s.diskLimit*1048576:n>=s.diskLimit*1048576)throw new Error('Disk limit of '+s.diskLimit+' MB reached. Delete some files first.')}
+setInterval(async()=>{for(const s of servers){if(!s.diskLimit||!R(s.id).proc)continue;try{if(await used(s)>s.diskLimit*1048576){push(s.id,'\x1b[31m[panel] Disk limit of '+s.diskLimit+' MB exceeded, server stopped\x1b[0m\n');stop(s,'SIGKILL')}}catch{}}},10000);
 const capped=s=>s.cpuLimit>0&&s.cpuLimit<NCPU*100;
 const coreCount=s=>capped(s)?Math.max(1,Math.ceil(s.cpuLimit/100)):NCPU;
 servers.forEach(s=>{if(s.cores>0&&!s.cpuLimit)s.cpuLimit=s.cores*100;delete s.cores});
@@ -92,10 +103,14 @@ const TPL={node:{startup:'node index.js',file:'index.js',code:"console.log('Halo
  python:{startup:'python main.py',file:'main.py',code:"import time\nprint('Halo dari Python di Termux!')\nwhile True:\n    print('tick', time.strftime('%H:%M:%S'))\n    time.sleep(5)\n"}};
 
 TPL.custom={startup:'echo "Set a startup command in the Startup tab"',file:null,code:''};
-async function runInstall(s,v,eula){const rt=R(s.id);rt.installing=true;
-  try{await mc.install(s,v,eula,{dir:dir(s.id),jdkRoot:path.join(ROOT,'jdk'),log:t=>push(s.id,t),sh:c=>new Promise(r=>{const p=run(s,c);p?p.once('close',r):r(1)})});save();push(s.id,'\x1b[32m[panel] Installation complete. Press Start.\x1b[0m\n')}
+async function runInstall(s,v,eula){const rt=R(s.id);rt.installing=true;let ok=false;
+  try{await mc.install(s,v,eula,{dir:dir(s.id),jdkRoot:path.join(ROOT,'jdk'),log:t=>push(s.id,t),sh:c=>new Promise(r=>{const p=run(s,c);p?p.once('close',r):r(1)})});save();push(s.id,'\x1b[32m[panel] Installation complete. Press Start.\x1b[0m\n');ok=true}
   catch(e){push(s.id,'\x1b[31m[panel] Install failed: '+e.message+'\x1b[0m\n')}
-  rt.installing=false}
+  rt.installing=false;return ok}
+function createServer(b){
+  const id=crypto.randomBytes(4).toString('hex'),type=(TPL[b.type]||mc.EGGS[b.type])?b.type:'node',t=TPL[type]||TPL.custom;if(mc.EGGS[type]&&!b.version)throw new Error('Select a Minecraft version');
+  const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),diskLimit:diskVal(b.diskLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[],users:cleanUsers(b.users)};
+  fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);servers.push(s);s.eula=!!b.eula;let installed=null;if(mc.EGGS[type]){s.mcver=b.version;installed=runInstall(s,b.version,s.eula)}save();return{server:s,installed}}
 async function mkBackup(id){const bd=path.join(SV,id,'backups');fs.mkdirSync(bd,{recursive:true});const n='backup-'+new Date().toISOString().replace(/[:T]/g,'-').slice(0,19)+'.tar.gz';await tar(['-czf',path.join(bd,n),'-C',dir(id),'.']);fs.readdirSync(bd).filter(f=>f.endsWith('.tar.gz')).sort().slice(0,-10).forEach(f=>fs.rmSync(path.join(bd,f)));return n}
 const fld=(f,v,min)=>f.split(',').some(p=>{let[r,st]=p.split('/');st=+st||1;let a,z;if(r==='*'){a=min;z=1e9}else if(r.includes('-')){[a,z]=r.split('-').map(Number)}else{a=+r;z=st>1?1e9:a}return v>=a&&v<=z&&(v-a)%st===0});
 const cronOK=(c,d)=>{const f=c.trim().split(/\s+/);return f.length===5&&fld(f[0],d.getMinutes(),0)&&fld(f[1],d.getHours(),0)&&fld(f[2],d.getDate(),1)&&fld(f[3],d.getMonth()+1,1)&&fld(f[4],d.getDay(),0)};
@@ -123,7 +138,7 @@ http.createServer(async(req,res)=>{
   if(!parts.length)return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html')),'text/html; charset=utf-8');
   if(parts[0]!=='api')return send(res,404,'not found','text/plain');
   if(req.method==='PUT'&&parts[1]==='servers'&&parts[3]==='file'){if(!auth(req))return send(res,401,'unauthorized','text/plain');
-    const s=find(parts[2]),pu=auth(req);if(!s||!canSee(pu,s))return send(res,404,'Server not found','text/plain');const p=safe(s.id,q.get('path'));fs.mkdirSync(path.dirname(p),{recursive:true});
+    const s=find(parts[2]),pu=auth(req);if(!s||!canSee(pu,s))return send(res,404,'Server not found','text/plain');const p=safe(s.id,q.get('path'));try{await room(s,+req.headers['content-length']||0)}catch(e){req.resume();return send(res,400,e.message,'text/plain')}fs.mkdirSync(path.dirname(p),{recursive:true});
     const w=fs.createWriteStream(p);req.pipe(w);w.on('finish',()=>send(res,200,{ok:1}));w.on('error',e=>send(res,400,e.message,'text/plain'));return;}
   const chunks=[];await new Promise(r=>{req.on('data',d=>chunks.push(d));req.on('end',r)});
   const raw=Buffer.concat(chunks);let b={};if((req.headers['content-type']||'').includes('json')&&raw.length)b=JSON.parse(raw);
@@ -137,20 +152,17 @@ http.createServer(async(req,res)=>{
   if(parts[1]==='panel'){if(!isAdmin)return deny(res);const n=String(b.name||'').trim().slice(0,30);if(!n)throw new Error('Panel name cannot be empty');cfg.name=n;wr(CFG,cfg);return send(res,200,{name:n})}
   if(parts[1]==='logout'){delete sess[ck];saveSess();res.setHeader('Set-Cookie','sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{ok:1})}
   if(parts[1]==='me')return send(res,200,pub(me));
-  if(parts[1]==='password'){if(!pwOK(me,b.old)||String(b.new||'').length<PWMIN)return send(res,400,'Wrong current password, or new password is too short (min '+PWMIN+')','text/plain');Object.assign(me,hashPw(String(b.new)));saveUsers();dropSessions(me.id,ck);return send(res,200,{ok:1})}
+  if(parts[1]==='password'){if(!pwOK(me,b.old)||String(b.new||'').length<PWMIN)return send(res,400,'Wrong current password, or new password is too short (min '+PWMIN+')','text/plain');Object.assign(me,hashPw(String(b.new)));forgetPw(me);saveUsers();dropSessions(me.id,ck);return send(res,200,{ok:1})}
   if(parts[1]==='users'){if(!isAdmin)return deny(res);
     const list=()=>users.map(u=>({...pub(u),created:u.created||0,online:Object.values(sess).some(e=>e.uid===u.id)}));
     if(parts.length===2){
       if(req.method==='GET')return send(res,200,list());
-      const un=String(b.username||'').trim();if(!UNAME.test(un))throw new Error('Username: 3-24 characters, letters, numbers, . _ - only');
-      if(users.some(x=>x.username.toLowerCase()===un.toLowerCase()))throw new Error('Username already taken');
-      if(String(b.password||'').length<PWMIN)throw new Error('Password is too short (min '+PWMIN+')');
-      users.push({id:crypto.randomBytes(4).toString('hex'),username:un,role:b.role==='admin'?'admin':'member',created:Date.now(),...hashPw(b.password)});saveUsers();return send(res,200,list());}
+      createAccount(b);return send(res,200,list());}
     const u=users.find(x=>x.id===parts[2]);if(!u)throw new Error('Account not found');
     if(req.method==='DELETE'){if(u.id===me.id)throw new Error('You cannot delete your own account');users=users.filter(x=>x!==u);saveUsers();dropSessions(u.id);servers.forEach(x=>{if(Array.isArray(x.users))x.users=x.users.filter(i=>i!==u.id)});save();return send(res,200,list())}
     if(req.method==='PATCH'){
       if(b.role!=null){const r=b.role==='admin'?'admin':'member';if(r!=='admin'&&u.role==='admin'&&admins()<=1)throw new Error('There must be at least one admin');u.role=r}
-      if(b.password!=null){if(String(b.password).length<PWMIN)throw new Error('Password is too short (min '+PWMIN+')');Object.assign(u,hashPw(String(b.password)));dropSessions(u.id,u.id===me.id?ck:null)}
+      if(b.password!=null){if(String(b.password).length<PWMIN)throw new Error('Password is too short (min '+PWMIN+')');Object.assign(u,hashPw(String(b.password)));forgetPw(u);dropSessions(u.id,u.id===me.id?ck:null)}
       saveUsers();return send(res,200,list());}
     return send(res,404,'not found','text/plain');}
   if(parts[1]==='node'){if(!isAdmin)return deny(res);return send(res,200,nodeInfo())}
@@ -159,14 +171,15 @@ http.createServer(async(req,res)=>{
   if(parts.length===2){
     if(req.method==='GET')return send(res,200,servers.filter(x=>canSee(me,x)).map(sinfo));
     if(!isAdmin)return deny(res);
-    const id=crypto.randomBytes(4).toString('hex'),type=(TPL[b.type]||mc.EGGS[b.type])?b.type:'node',t=TPL[type]||TPL.custom;if(mc.EGGS[type]&&!b.version)throw new Error('Select a Minecraft version');
-    const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[],users:cleanUsers(b.users)};
-    fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);servers.push(s);s.eula=!!b.eula;if(mc.EGGS[type]){s.mcver=b.version;runInstall(s,b.version,s.eula)}save();return send(res,200,sinfo(s));}
+    return send(res,200,sinfo(createServer(b).server));}
   const s=find(parts[2]);if(!s||!canSee(me,s))return send(res,404,'Server not found','text/plain');const id=s.id,act=parts[3];
   if(!act){
     if(req.method==='DELETE'){await stop(s,'SIGKILL');servers=servers.filter(x=>x!==s);save();fs.rmSync(path.join(SV,id),{recursive:true,force:true});delete RT[id];return send(res,200,{ok:1});}
-    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cpuLimit!=null)s.cpuLimit=cpuVal(b.cpuLimit);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.users!=null){if(!isAdmin)return deny(res);s.users=cleanUsers(b.users)}if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
+    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cpuLimit!=null)s.cpuLimit=cpuVal(b.cpuLimit);if(b.diskLimit!=null&&isAdmin)s.diskLimit=diskVal(b.diskLimit);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.users!=null){if(!isAdmin)return deny(res);s.users=cleanUsers(b.users)}if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
     return send(res,200,sinfo(s));}
+  if(['unarchive','copy','compress','addons','mcversion'].includes(act)&&req.method!=='GET')await room(s);
+  if(act==='command'&&!R(id).proc)await room(s);
+  if(act==='power'&&(b.action==='start'||b.action==='restart'))await room(s);
   if(act==='eula'){fs.writeFileSync(path.join(dir(id),'eula.txt'),'eula=true\n');s.eula=true;save();return send(res,200,{ok:1});}
   if(act==='addons'){const t=q.get('type');if(req.method==='GET')return send(res,200,await mc.search(s,t,q.get('q')));return send(res,200,{message:await mc.addon(s,t,b.project,dir(id))});}
   if(act==='mcversion'){if(!mc.EGGS[s.type])throw new Error('Not a Minecraft server');if(R(id).proc||R(id).installing)throw new Error('Stop the server first');runInstall(s,b.version,s.eula);return send(res,200,{ok:1});}
@@ -202,7 +215,7 @@ http.createServer(async(req,res)=>{
   const p=safe(id,q.get('path'));
   if(act==='files'){const l=fs.readdirSync(p,{withFileTypes:true}).map(e=>{const st=fs.statSync(path.join(p,e.name));return{name:e.name,dir:e.isDirectory(),size:st.size,mtime:st.mtimeMs}});
     l.sort((a,b)=>b.dir-a.dir||a.name.localeCompare(b.name));return send(res,200,l);}
-  if(act==='file'){if(req.method==='PUT'){fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,raw);return send(res,200,{ok:1});}
+  if(act==='file'){if(req.method==='PUT'){await room(s,raw.length);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,raw);return send(res,200,{ok:1});}
     return send(res,200,fs.readFileSync(p),'text/plain; charset=utf-8');}
   if(act==='unarchive'){const nm=p.toLowerCase(),to=path.dirname(p),pw=String(b.password||'');let c;
     if(/\.zip$/.test(nm))c=['unzip',['-o','-P',pw||'nopass_x',p,'-d',to]];
@@ -221,5 +234,6 @@ http.createServer(async(req,res)=>{
   if(act==='rename'){fs.renameSync(p,safe(id,b.to));return send(res,200,{ok:1});}
   send(res,404,'not found','text/plain');
  }catch(e){try{send(res,400,e.message,'text/plain')}catch{}}
-}).listen(PORT,'0.0.0.0',()=>{console.log('\nLocal Servers running at http://localhost:'+PORT+(newAdminPw?'\nFirst login -> username: admin   password: '+newAdminPw+'\n':'\n'));servers.filter(s=>s.auto).forEach(s=>run(s,s.startup));});
-process.on('SIGINT',()=>{for(const id in RT)if(RT[id].proc)kill(RT[id].proc,'SIGTERM');setTimeout(()=>process.exit(),500)});
+}).listen(PORT,'0.0.0.0',()=>{console.log('\nLocal Servers running at http://localhost:'+PORT+(newAdminPw?'\nFirst login -> username: admin   password: '+newAdminPw+'\n':'\n'));servers.filter(s=>s.auto).forEach(s=>run(s,s.startup));
+  startBot({createAccount,checkUsername,createServer,users:()=>users,servers:()=>servers,status:id=>R(id).proc?'running':R(id).installing?'installing':'offline',eggs:mc.EGGS,types:()=>[...Object.keys(TPL).filter(t=>t!=='custom'),...Object.keys(mc.EGGS)],versions:mc.versions,url:()=>'http://'+ip()+':'+PORT},ROOT);});
+for(const sg of['SIGINT','SIGTERM'])process.on(sg,()=>{for(const id in RT)if(RT[id].proc)kill(RT[id].proc,'SIGTERM');setTimeout(()=>process.exit(),500)});
