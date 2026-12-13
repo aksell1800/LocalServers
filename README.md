@@ -2,35 +2,34 @@
 
 ## Dashboard Preview
 
-<table>
-  <tr>
-    <td align="center"><b>Dashboard</b></td>
-    <td align="center"><b>Console</b></td>
-    <td align="center"><b>Node</b></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="screenshots/dashboard.jpg" alt="Dashboard" width="270"></td>
-    <td align="center" valign="top"><img src="screenshots/console.jpg" alt="Console" width="270"></td>
-    <td align="center" valign="top"><img src="screenshots/node.jpg" alt="Node" width="270"></td>
-  </tr>
-</table>
+### Dashboard
+
+<img src="screenshots/dashboard.jpg" alt="Dashboard" width="100%">
+
+### Console
+
+<img src="screenshots/console.jpg" alt="Console" width="100%">
+
+### Node
+
+<img src="screenshots/node.jpg" alt="Node" width="100%">
+
 
 ## Appearance Preview
 
-<table>
-  <tr>
-    <td align="center"><b>Tactile Glass</b></td>
-    <td align="center"><b>Neo-Brutalism</b></td>
-    <td align="center"><b>Precision Dark</b></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="screenshots/theme-glass.jpg" alt="Tactile Glass" width="270"></td>
-    <td align="center" valign="top"><img src="screenshots/theme-brutalism.jpg" alt="Neo-Brutalism" width="270"></td>
-    <td align="center" valign="top"><img src="screenshots/theme-precision.jpg" alt="Precision Dark" width="270"></td>
-  </tr>
-</table>
+### Tactile Glass
 
-A lightweight, web panel that runs **entirely inside Termux** on your Android phone.
+<img src="screenshots/theme-glass.jpg" alt="Tactile Glass" width="100%">
+
+### Neo-Brutalism
+
+<img src="screenshots/theme-brutalism.jpg" alt="Neo-Brutalism" width="100%">
+
+### Precision Dark
+
+<img src="screenshots/theme-precision.jpg" alt="Precision Dark" width="100%">
+
+A lightweight web panel that runs **entirely inside Termux** on your Android phone.
 Host your own **Node.js bots**, **Python bots** and **Minecraft servers** (Vanilla, Paper, Purpur, Spigot, Fabric and Bedrock) and manage them from any browser.
 
 No database, no `npm install`, no external dependencies — just Node.js.
@@ -287,15 +286,13 @@ LocalServers/
 
 ## Bot Server Preview
 
-<table>
-  <tr>
-    <td align="center"><b>WhatsApp</b></td>
-    <td align="center"><b>Telegram</b></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><img src="screenshots/bot-whatsapp.jpg" alt="WhatsApp" width="360"></td>
-    <td align="center" valign="top"><img src="screenshots/bot-telegram.jpg" alt="Telegram" width="360"></td>
-  </tr>
-</table>
+### WhatsApp
+
+<img src="screenshots/bot-whatsapp.jpg" alt="WhatsApp" width="100%">
+
+### Telegram
+
+<img src="screenshots/bot-telegram.jpg" alt="Telegram" width="100%">
+
 
 The WhatsApp bot lives in its own repository: [LocalServers-WhatsApp](https://github.com/aksell1800/LocalServers-WhatsApp).
