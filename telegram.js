@@ -33,10 +33,10 @@ The function of this bot is to create users and servers.`}
 
 module.exports=function startBot(panel,root){
   const file=path.join(root,'telegram.json');let cfg={};
-  try{cfg=JSON.parse(fs.readFileSync(file))}catch(e){if(e.code!=='ENOENT')return console.log('[bot] telegram.json rusak: '+e.message)}
+  try{cfg=JSON.parse(fs.readFileSync(file))}catch(e){if(e.code!=='ENOENT')return console.log('[bot] telegram.json is invalid: '+e.message)}
   const token=process.env.TELEGRAM_BOT_TOKEN||cfg.token,owner=String(process.env.TELEGRAM_OWNER_ID||cfg.owner||'');
   if(!token)return; // bot is optional
-  if(!/^\d+$/.test(owner))return console.log('[bot] owner ID belum diisi, bot tidak dijalankan');
+  if(!/^\d+$/.test(owner))return console.log('[bot] owner ID is not set, bot not started');
   cfg.allowed=Array.isArray(cfg.allowed)?cfg.allowed.map(String):[];
   const saveCfg=()=>fs.writeFileSync(file,JSON.stringify(cfg,null,1),{mode:0o600});
   const API=(process.env.TG_API||'https://api.telegram.org')+'/bot'+token+'/';
@@ -57,12 +57,12 @@ module.exports=function startBot(panel,root){
   const myUsers=id=>panel.users().filter(u=>isOwner(id)||u.tg===id);
   const newState=(id,o)=>S[id]={sid:crypto.randomBytes(3).toString('hex'),...o};
 
-  const home=(chat,id)=>send(chat,info(root),[[btn('👤 Create Account','acc'),btn('🖥 Create Server','srv')],[btn('📋 Server List','sl:0'),btn('👥 User List','ul:0')],...(isOwner(id)?[[btn('🔑 Daftar izin','list')]]:[])]);
+  const home=(chat,id)=>send(chat,info(root),[[btn('👤 Create Account','acc'),btn('🖥 Create Server','srv')],[btn('📋 Server List','sl:0'),btn('👥 User List','ul:0')],...(isOwner(id)?[[btn('🔑 Access List','list')]]:[])]);
 
   // ---- account ----
   async function makeAccount(chat,id,password){
     const s=S[id],u=panel.createAccount({username:s.username,password,role:'member'},id);delete S[id];
-    await keep(chat,`✅ Akun dibuat\nUsername: ${u.username}\nPassword: ${password}\nRole: member\nPanel: ${panel.url()}\n\nSegera ganti password di menu Account.`);
+    await keep(chat,`✅ Account created\nUsername: ${u.username}\nPassword: ${password}\nRole: member\nPanel: ${panel.url()}\n\nPlease change your password in the Account menu.`);
     await home(chat,id)}
 
   // ---- lists (same visibility rule as creating: non-owners only see what belongs to their accounts) ----
@@ -71,14 +71,14 @@ module.exports=function startBot(panel,root){
   function listPage(chat,title,items,page,prefix){
     const max=Math.max(0,Math.ceil(items.length/PER)-1);page=Math.min(Math.max(0,page||0),max);
     const nav=[];if(page>0)nav.push(btn('⬅️',`${prefix}:${page-1}`));if(page<max)nav.push(btn('➡️',`${prefix}:${page+1}`));
-    return send(chat,`${title} (${items.length})`+(items.length?'':'\nBelum ada.'),[...rows(items.slice(page*PER,page*PER+PER)),...(nav.length?[nav]:[]),[menuBtn]])}
+    return send(chat,`${title} (${items.length})`+(items.length?'':'\nNothing here yet.'),[...rows(items.slice(page*PER,page*PER+PER)),...(nav.length?[nav]:[]),[menuBtn]])}
   function view(chat,id,a,val){
     if(a==='sl')return listPage(chat,'📋 Server List',myServers(id).map(x=>btn(`${ICON[panel.status(x.id)]} ${x.name}`,'sv:'+x.id)),+val,'sl');
     if(a==='ul')return listPage(chat,'👥 User List',myUsers(id).map(u=>btn(u.username,'us:'+u.id)),+val,'ul');
-    const back=list=>[[btn('↩️ Kembali',list+':0'),menuBtn]];
+    const back=list=>[[btn('↩️ Back',list+':0'),menuBtn]];
     if(a==='sv'){const x=myServers(id).find(x=>x.id===val);if(!x)return view(chat,id,'sl',0);
       const names=panel.users().filter(u=>(x.users||[]).includes(u.id)).map(u=>u.username);
-      return send(chat,`🖥 ${x.name}\nStatus: ${ICON[panel.status(x.id)]} ${panel.status(x.id)}\nEgg: ${x.type}${x.mcver?' '+x.mcver:''}\nRAM: ${x.limit?x.limit+' MB':'tanpa batas'}\nCPU: ${x.cpuLimit?x.cpuLimit+'%':'tanpa batas'}\nDisk: ${x.diskLimit?x.diskLimit+' MB':'tanpa batas'}\nUser: ${Array.isArray(x.users)?names.join(', ')||'-':'semua member'}`,back('sl'))}
+      return send(chat,`🖥 ${x.name}\nStatus: ${ICON[panel.status(x.id)]} ${panel.status(x.id)}\nEgg: ${x.type}${x.mcver?' '+x.mcver:''}\nRAM: ${x.limit?x.limit+' MB':'Unlimited'}\nCPU: ${x.cpuLimit?x.cpuLimit+'%':'Unlimited'}\nDisk: ${x.diskLimit?x.diskLimit+' MB':'Unlimited'}\nUser: ${Array.isArray(x.users)?names.join(', ')||'-':'All members'}`,back('sl'))}
     const u=myUsers(id).find(u=>u.id===val);if(!u)return view(chat,id,'ul',0);
     const sv=panel.servers().filter(x=>u.role==='admin'||!Array.isArray(x.users)||x.users.includes(u.id)).map(x=>x.name);
     return send(chat,`👤 ${u.username}\nRole: ${u.role}\nServer: ${sv.join(', ')||'-'}`,back('ul'))}
@@ -88,44 +88,44 @@ module.exports=function startBot(panel,root){
   function menu(chat,id){
     const s=S[id],u=panel.users().find(x=>x.id===s.user);s.wait=null;
     const k=(t,a)=>btn(t,s.sid+':'+a);
-    const kb=[[k('✏️ Nama','name')],[k('🥚 Egg','egg')]]; // one long button per row
-    if(isMC(s.type))kb.push([k('📦 Versi','ver')],[k((s.eula?'☑️':'⬜')+' Setuju EULA','eula')]);
-    kb.push([k('🧠 RAM','l:limit')],[k('⚙️ CPU','l:cpuLimit')],[k('💾 Disk','l:diskLimit')],[k('👤 User','user')],[k('✅ Buat Server','go')],[k('❌ Batal','no')]);
-    return send(chat,`Konfigurasi server\n\nNama: ${s.name||'-'}\nEgg: ${s.type||'-'}\n`+
-      (isMC(s.type)?`Versi: ${s.version||'-'}\nEULA: ${s.eula?'disetujui':'belum'} (aka.ms/MinecraftEULA)\n`:'')+
-      `RAM: ${s.limit?s.limit+' MB':'tanpa batas'}\nCPU: ${s.cpuLimit?s.cpuLimit+'%':'tanpa batas'}\nDisk: ${s.diskLimit?s.diskLimit+' MB':'tanpa batas'}\nUser: ${u?u.username:'-'}`,kb)}
+    const kb=[[k('✏️ Name','name')],[k('🥚 Egg','egg')]]; // one long button per row
+    if(isMC(s.type))kb.push([k('📦 Version','ver')],[k((s.eula?'☑️':'⬜')+' Accept EULA','eula')]);
+    kb.push([k('🧠 RAM','l:limit')],[k('⚙️ CPU','l:cpuLimit')],[k('💾 Disk','l:diskLimit')],[k('👤 User','user')],[k('✅ Create Server','go')],[k('❌ Cancel','no')]);
+    return send(chat,`Server Configuration\n\nName: ${s.name||'-'}\nEgg: ${s.type||'-'}\n`+
+      (isMC(s.type)?`Version: ${s.version||'-'}\nEULA: ${s.eula?'Accepted':'Not accepted'} (aka.ms/MinecraftEULA)\n`:'')+
+      `RAM: ${s.limit?s.limit+' MB':'Unlimited'}\nCPU: ${s.cpuLimit?s.cpuLimit+'%':'Unlimited'}\nDisk: ${s.diskLimit?s.diskLimit+' MB':'Unlimited'}\nUser: ${u?u.username:'-'}`,kb)}
 
   function versionPage(chat,id,page){
     const s=S[id],max=Math.max(0,Math.ceil(s.versions.length/PER)-1);page=Math.min(Math.max(0,page),max);
     const kb=rows(s.versions.slice(page*PER,page*PER+PER).map((v,i)=>btn(v,`${s.sid}:v:${page*PER+i}`)));
     const nav=[];if(page>0)nav.push(btn('⬅️',`${s.sid}:vp:${page-1}`));if(page<max)nav.push(btn('➡️',`${s.sid}:vp:${page+1}`));
-    if(nav.length)kb.push(nav);kb.push([btn('↩️ Kembali',s.sid+':back')]);
-    return send(chat,`Pilih versi ${s.type} (${page+1}/${max+1})`,kb)}
+    if(nav.length)kb.push(nav);kb.push([btn('↩️ Back',s.sid+':back')]);
+    return send(chat,`Select a ${s.type} version (${page+1}/${max+1})`,kb)}
 
   async function serverAction(chat,id,a,val){
-    const s=S[id],pick=(title,list)=>send(chat,title,[...rows(list),[btn('↩️ Kembali',s.sid+':back')]]),k=(t,x)=>btn(t,s.sid+':'+x);
-    if(a==='name'){s.wait='srvname';return send(chat,'Kirim nama server (maks 40 karakter):')}
-    if(a==='egg')return pick('Pilih egg:',panel.types().map(t=>k(t,'e:'+t)));
+    const s=S[id],pick=(title,list)=>send(chat,title,[...rows(list),[btn('↩️ Back',s.sid+':back')]]),k=(t,x)=>btn(t,s.sid+':'+x);
+    if(a==='name'){s.wait='srvname';return send(chat,'Enter a server name (max. 40 characters):')}
+    if(a==='egg')return pick('Select an egg:',panel.types().map(t=>k(t,'e:'+t)));
     if(a==='e'&&panel.types().includes(val)){s.type=val;s.version=s.versions=null;s.eula=false;return menu(chat,id)}
     if(a==='ver'&&isMC(s.type)){s.versions=await panel.versions(s.type);return versionPage(chat,id,0)}
     if(a==='vp'&&s.versions)return versionPage(chat,id,+val);
     if(a==='v'&&s.versions){s.version=s.versions[+val];return menu(chat,id)}
     if(a==='eula'){s.eula=!s.eula;return menu(chat,id)}
     if(a==='l'&&LIMITS[val]){const[n,u,min,max]=LIMITS[val];s.wait=val;
-      return send(chat,`Ketik limit ${n} (${u}), minimal ${min}`+(isOwner(id)?', atau 0 = tanpa batas':`, maksimal ${max}`)+':',[[k('↩️ Kembali','back')]])}
-    if(a==='user'){const l=myUsers(id);if(!l.length)return pick('Belum ada akun. Buat dulu lewat /start → Create Account.',[]);
-      return pick('Server ini untuk siapa?',l.slice(-60).map(u=>k(u.username,'u:'+u.id)))}
+      return send(chat,`Enter the ${n} limit (${u}). Minimum ${min}`+(isOwner(id)?', or 0 for unlimited':`, maximum ${max}`)+':',[[k('↩️ Back','back')]])}
+    if(a==='user'){const l=myUsers(id);if(!l.length)return pick('No accounts yet. Create one first via /start → Create Account.',[]);
+      return pick('Who will this server belong to?',l.slice(-60).map(u=>k(u.username,'u:'+u.id)))}
     if(a==='u'&&myUsers(id).some(u=>u.id===val)){s.user=val;return menu(chat,id)}
     if(a==='back')return menu(chat,id);
-    if(a==='no'){delete S[id];return send(chat,'Dibatalkan.')}
+    if(a==='no'){delete S[id];return send(chat,'Cancelled.')}
     if(a==='go'){
-      const miss=[!s.name&&'Nama',!s.type&&'Egg',isMC(s.type)&&!s.version&&'Versi',!myUsers(id).some(u=>u.id===s.user)&&'User'].filter(Boolean);
-      if(miss.length){await send(chat,'Belum diisi: '+miss.join(', '));return menu(chat,id)}
+      const miss=[!s.name&&'Name',!s.type&&'Egg',isMC(s.type)&&!s.version&&'Version',!myUsers(id).some(u=>u.id===s.user)&&'User'].filter(Boolean);
+      if(miss.length){await send(chat,'Missing fields: '+miss.join(', '));return menu(chat,id)}
       delete S[id]; // before creating, so a double tap cannot create two servers
       const{server,installed}=panel.createServer({name:s.name,type:s.type,version:s.version,eula:s.eula,limit:s.limit,cpuLimit:s.cpuLimit,diskLimit:s.diskLimit,users:[s.user]});
-      await keep(chat,`✅ Server "${server.name}" dibuat\nPanel: ${panel.url()}`+(installed?'\n⏳ Sedang install, nanti dikabari.':''));
+      await keep(chat,`✅ Server "${server.name}" created\nPanel: ${panel.url()}`+(installed?'\n⏳ Installation in progress. You will be notified when it finishes.':''));
       await home(chat,id);
-      if(installed)installed.then(ok=>post(chat,ok?`✅ "${server.name}" selesai di-install, tinggal Start.`:`❌ Install "${server.name}" gagal, cek console di panel.`)).catch(()=>{});
+      if(installed)installed.then(ok=>post(chat,ok?`✅ "${server.name}" has been installed and is ready to start.`:`❌ Installation of "${server.name}" failed. Check the console in the panel.`)).catch(()=>{});
     }
   }
 
@@ -135,24 +135,24 @@ module.exports=function startBot(panel,root){
     const chat=m.chat.id,id=String(m.from.id),text=m.text.trim();
     await del(chat,m.message_id); // also keeps typed passwords out of the chat
     const[cmd,arg]=text.split(/\s+/);const c=cmd.toLowerCase().split('@')[0];
-    if(c==='/id')return send(chat,'ID Telegram kamu: '+id);
-    if(!can(id))return send(chat,`⛔ Kamu belum diizinkan.\nID kamu: ${id}\nMinta owner kirim: /allow ${id}`);
+    if(c==='/id')return send(chat,'Your Telegram ID: '+id);
+    if(!can(id))return send(chat,`⛔ Access denied.\nYour ID: ${id}\nAsk the owner to send: /allow ${id}`);
     if(c==='/allow'||c==='/disallow'){
-      if(!isOwner(id))return send(chat,'⛔ Cuma owner yang bisa.');
-      if(!/^\d{4,20}$/.test(arg||''))return send(chat,`Format: ${c} 123456789`);
+      if(!isOwner(id))return send(chat,'⛔ This command is restricted to the owner.');
+      if(!/^\d{4,20}$/.test(arg||''))return send(chat,`Usage: ${c} 123456789`);
       cfg.allowed=cfg.allowed.filter(x=>x!==arg);
       if(c==='/allow'&&arg!==owner)cfg.allowed.push(arg);else delete S[arg];
-      saveCfg();return send(chat,c==='/allow'?`✅ ${arg} sekarang diizinkan.`:`🚫 Izin ${arg} dicabut. Akun panel yang sudah dibuat tetap ada.`)}
+      saveCfg();return send(chat,c==='/allow'?`✅ Access granted to ${arg}.`:`🚫 Access revoked for ${arg}. Existing panel accounts are kept.`)}
     if(c==='/start'||c==='/menu'){delete S[id];return home(chat,id)}
-    if(c==='/cancel'){delete S[id];return send(chat,'Dibatalkan.')}
+    if(c==='/cancel'){delete S[id];return send(chat,'Cancelled.')}
     const s=S[id];if(!s||!s.wait)return home(chat,id);
     if(s.wait==='srvname'){s.name=text.slice(0,40);return menu(chat,id)}
     if(LIMITS[s.wait]){const[n,u,min,max]=LIMITS[s.wait],v=/^\d+$/.test(text)?+text:NaN;
-      if(!(v===0&&isOwner(id))&&!(v>=min&&(isOwner(id)||v<=max)))return send(chat,`Angka ${n} nggak valid (min ${min}${isOwner(id)?'':', maks '+max}). Ketik lagi:`);
+      if(!(v===0&&isOwner(id))&&!(v>=min&&(isOwner(id)||v<=max)))return send(chat,`Invalid ${n} value (min. ${min}${isOwner(id)?'':', max. '+max}). Please try again:`);
       s[s.wait]=v;return menu(chat,id)}
     if(s.wait==='username'){
       panel.checkUsername(text);s.username=text;s.wait='password';
-      return send(chat,'Kirim password (min 6 karakter), atau pakai yang acak:',[[btn('🎲 Password acak',s.sid+':rand')]])}
+      return send(chat,'Enter a password (min. 6 characters), or generate a random one:',[[btn('🎲 Random password',s.sid+':rand')]])}
     if(s.wait==='password'){
       return makeAccount(chat,id,text)}
   }
@@ -165,16 +165,16 @@ module.exports=function startBot(panel,root){
     if(last[chat]===msg)await clear(chat);else await del(chat,msg);
     if(q.data==='home'){delete S[id];return home(chat,id)}
     if(/^(sl|ul|sv|us):/.test(q.data)){delete S[id];const[a,val]=q.data.split(':');return view(chat,id,a,val)}
-    if(q.data==='acc'){newState(id,{flow:'acc',wait:'username'});return send(chat,'Kirim username (3-24 karakter: huruf, angka, . _ -)\n/cancel untuk batal')}
+    if(q.data==='acc'){newState(id,{flow:'acc',wait:'username'});return send(chat,'Enter a username (3-24 characters: letters, numbers, . _ -)\nSend /cancel to abort.')}
     if(q.data==='srv'){newState(id,{flow:'srv',limit:1024,cpuLimit:100,diskLimit:2048});return menu(chat,id)}
-    if(q.data==='list')return isOwner(id)?send(chat,'Diizinkan:\n'+(cfg.allowed.join('\n')||'(belum ada)')+'\n\n/allow ID\n/disallow ID',[[menuBtn]]):null;
+    if(q.data==='list')return isOwner(id)?send(chat,'Authorized users:\n'+(cfg.allowed.join('\n')||'(none)')+'\n\n/allow ID\n/disallow ID',[[menuBtn]]):null;
     const[sid,a,val]=String(q.data).split(':'),s=S[id];
-    if(!s||s.sid!==sid)return send(chat,'Menu sudah kedaluwarsa, ketik /start');
+    if(!s||s.sid!==sid)return send(chat,'This menu has expired. Send /start to continue.');
     if(s.flow==='acc')return a==='rand'&&s.wait==='password'?makeAccount(chat,id,crypto.randomBytes(6).toString('hex')):null;
     return serverAction(chat,id,a,val);
   }
 
-  (async()=>{let offset=0;console.log('[bot] Telegram bot aktif');
+  (async()=>{let offset=0;console.log('[bot] Telegram bot is running');
     for(;;){
       try{
         for(const up of await api('getUpdates',{offset,timeout:50,allowed_updates:['message','callback_query']})){
@@ -183,8 +183,8 @@ module.exports=function startBot(panel,root){
           catch(e){const chat=up.message?src.chat.id:src.message&&src.message.chat.id;if(chat)await send(chat,'⚠️ '+e.message).catch(()=>{})}
         }
       }catch(e){
-        if(e.code===401||e.code===404)return console.log('[bot] token salah, bot berhenti');
-        console.log('[bot] '+e.message+', coba lagi 5 detik');await new Promise(r=>setTimeout(r,5000));
+        if(e.code===401||e.code===404)return console.log('[bot] invalid token, bot stopped');
+        console.log('[bot] '+e.message+', retrying in 5 seconds');await new Promise(r=>setTimeout(r,5000));
       }
     }
   })();
