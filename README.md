@@ -5,17 +5,32 @@
 <table>
   <tr>
     <td align="center"><b>Dashboard</b></td>
-    <td align="center"><b>Create Server</b></td>
+    <td align="center"><b>Console</b></td>
     <td align="center"><b>Node</b></td>
   </tr>
   <tr>
-    <td><img src="screenshots/242649.jpg" alt="Dashboard" width="260"></td>
-    <td><img src="screenshots/242650.jpg" alt="Create Server with RAM and CPU limit" width="260"></td>
-    <td><img src="screenshots/242647.jpg" alt="Node page: device name, memory, storage, architecture" width="260"></td>
+    <td align="center" valign="top"><img src="screenshots/dashboard.jpg" alt="Dashboard" width="270"></td>
+    <td align="center" valign="top"><img src="screenshots/console.jpg" alt="Console" width="270"></td>
+    <td align="center" valign="top"><img src="screenshots/node.jpg" alt="Node" width="270"></td>
   </tr>
 </table>
 
-A lightweight, Pterodactyl-style web panel that runs **entirely inside Termux** on your Android phone.
+## Appearance Preview
+
+<table>
+  <tr>
+    <td align="center"><b>Tactile Glass</b></td>
+    <td align="center"><b>Neo-Brutalism</b></td>
+    <td align="center"><b>Precision Dark</b></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="screenshots/theme-glass.jpg" alt="Tactile Glass" width="270"></td>
+    <td align="center" valign="top"><img src="screenshots/theme-brutalism.jpg" alt="Neo-Brutalism" width="270"></td>
+    <td align="center" valign="top"><img src="screenshots/theme-precision.jpg" alt="Precision Dark" width="270"></td>
+  </tr>
+</table>
+
+A lightweight, web panel that runs **entirely inside Termux** on your Android phone.
 Host your own **Node.js bots**, **Python bots** and **Minecraft servers** (Vanilla, Paper, Purpur, Spigot, Fabric and Bedrock) and manage them from any browser.
 
 No database, no `npm install`, no external dependencies — just Node.js.
@@ -201,7 +216,7 @@ The owner can assign a server to any account. Allowed users can only assign serv
 Set them in **Create Server**, or change them later in **Server → Settings → Resources**.
 
 - **RAM limit (MB)** — `0` means unlimited, otherwise at least `128`. For Java servers it sets `-Xmx`; for every server the panel stops the process if its memory goes over the limit.
-- **CPU limit (%)** — type any value (for example `50`, `150`, `300`) or tap a preset; `0` / `Unlimited` = no limit. **100% = 1 core**, so the maximum is *cores × 100%*. The server page, graph and server list show `usage% / limit%`. Older servers that used a whole-core limit are converted automatically (1 core = 100%).
+- **CPU limit (%)** — type any value (for example `50`, `150`, `300`); `0` = no limit. **100% = 1 core**, so the maximum is *cores × 100%*. The server page, graph and server list show `usage% / limit%`. Older servers that used a whole-core limit are converted automatically (1 core = 100%).
 
 Notes:
 
@@ -269,3 +284,18 @@ LocalServers/
 - **Panel stops when the screen turns off** — run `termux-wake-lock` and disable battery optimization for Termux.
 
 ---
+
+## Bot Server Preview
+
+<table>
+  <tr>
+    <td align="center"><b>WhatsApp</b></td>
+    <td align="center"><b>Telegram</b></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="screenshots/bot-whatsapp.jpg" alt="WhatsApp" width="360"></td>
+    <td align="center" valign="top"><img src="screenshots/bot-telegram.jpg" alt="Telegram" width="360"></td>
+  </tr>
+</table>
+
+The WhatsApp bot lives in its own repository: [LocalServers-WhatsApp](https://github.com/aksell1800/LocalServers-WhatsApp).
