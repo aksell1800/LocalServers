@@ -1,4 +1,4 @@
-# LocalServers - Panel Termux
+# LocalServers
 
 ## Dashboard Preview
 
@@ -79,10 +79,11 @@ pkg install git nodejs python unzip unrar xz-utils tar -y
 ### 2. Clone the repository
 
 ```bash
-git clone https://github.com/aksell1800/LocalServers.git
+git clone https://github.com/YOUR_USERNAME/LocalServers.git
 cd LocalServers
 ```
 
+> Replace `YOUR_USERNAME` with the GitHub account that hosts this repository.
 
 ### 3. Start the panel
 
@@ -197,7 +198,7 @@ Upgrading from an older version: your old panel password automatically becomes t
 Create accounts and servers from Telegram.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy the token.
-2. Run `sh install-command.sh` again, then `server bot <TOKEN> <OWNER_ID>` and `server restart`. Your ID can be read from [@userinfobot](https://t.me/userinfobot).
+2. Open **Admin Panel → Telegram Bot**, enter your Telegram ID (from [@userinfobot](https://t.me/userinfobot)) and the bot token, then press **Save** and **Start**. You can stop the bot there at any time. (The terminal command `server bot <TOKEN> <OWNER_ID>` still works too.)
 3. Send `/start` to your bot.
 
 Commands: `/start`, `/cancel`, `/id`, and for the owner `/allow <ID>` and `/disallow <ID>`.
@@ -296,3 +297,7 @@ LocalServers/
 
 
 The WhatsApp bot lives in its own repository: [LocalServers-WhatsApp](https://github.com/aksell1800/LocalServers-WhatsApp).
+
+## License
+
+Add a license of your choice (for example MIT) before publishing.

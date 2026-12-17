@@ -55,6 +55,11 @@ textarea#ed{height:52vh;font:13px ui-monospace,monospace;white-space:pre;overflo
 .chip{display:inline-block;padding:3px 10px;border:1px solid var(--ln);border-radius:99px;font:12px ui-monospace,monospace;margin:2px 4px 2px 0;color:var(--tx)}.chip.ad{color:var(--wa);border-color:var(--wa)}.chip.all{color:var(--mu)}
 @keyframes sp{to{transform:rotate(360deg)}}@keyframes fi{from{opacity:0}}@keyframes pl{50%{opacity:.4}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+/* icon navigation */
+#links{gap:4px;flex-wrap:nowrap;align-items:center}.nav a.ic{position:relative;display:flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border-radius:10px;color:var(--mu)}
+.nav a.ic:hover,.nav a.ic.on{color:var(--nb)}.nav a.ic.on::after{content:"";position:absolute;left:9px;right:9px;bottom:-11px;height:2px;border-radius:2px;background:var(--nb)}
+.av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 14px/1 Inter,system-ui,sans-serif;color:#fff;text-transform:uppercase;box-shadow:0 0 0 2px var(--ln)}.nav a.ic.on .av{box-shadow:0 0 0 2px var(--nb)}
+#nav{flex-wrap:nowrap}.nav .brand{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav .sw,#links{flex:none}@media(max-width:560px){#tl{display:none}.nav{padding-left:12px;padding-right:12px;gap:2px}.nav a.ic{width:38px}}
 /* layout tidy-up */
 .stack{display:grid;gap:14px}body{font:14px/1.55 Inter,system-ui,sans-serif}#app{padding:20px 16px 96px}.nav{padding:10px max(16px,calc((100% - 968px)/2))}
 .card{padding:18px;margin-bottom:14px}.stat{padding:12px 14px}input,select,textarea{padding:11px 13px}button{min-height:40px;font-weight:600}.row{gap:10px}.pt{font-size:20px;letter-spacing:-.01em}
@@ -80,7 +85,7 @@ input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--n
 [data-style=glass] body{background:radial-gradient(circle at 15% 0,color-mix(in srgb,var(--nb) 38%,transparent),transparent 55%),radial-gradient(circle at 90% 90%,color-mix(in srgb,var(--nb) 24%,transparent),transparent 50%),var(--bg);background-attachment:fixed;min-height:100vh}
 [data-style=glass] :is(.card,.stat,.nav){backdrop-filter:blur(18px) saturate(140%)}[data-style=glass] :is(.card,.stat,.mdl){border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.22)}
 [data-style=glass] .mdl{background:var(--s2);backdrop-filter:blur(24px)}[data-style=glass] :is(button,input,select,textarea){border-radius:12px}
-</style></head><body><div class="nav" id="nav"><div class="brand"><b></b><span id="bn" style="color:inherit"></span></div><label class="sw" title="Switch between dark and light mode"><span id="tl">Dark</span><input type="checkbox" id="tg" role="switch" aria-label="Dark mode"><i></i></label><div id="links" style="display:none"><a class="adm gear" role="button" tabindex="0" title="Admin Panel" aria-label="Admin Panel" onclick="adminPage()" onkeydown="if(event.key==='Enter')adminPage()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></a><a onclick="home()">Servers</a><a onclick="acct()">Account</a><a onclick="logout()">Logout</a></div></div><div id="app"></div><script>
+</style></head><body><div class="nav" id="nav"><div class="brand"><b></b><span id="bn" style="color:inherit"></span></div><div id="links" style="display:none"><a class="ic " data-p="servers" role="button" tabindex="0" title="Servers" aria-label="Servers" onclick="home()" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></a><a class="ic adm" data-p="admin" role="button" tabindex="0" title="Admin Panel" aria-label="Admin Panel" onclick="adminPage()" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 9-5.2"/><circle cx="18" cy="17" r="2.5"/><path d="M18 12.5v1.2M18 20.3v1.2M13.9 14.8l1 .6M21.1 19.6l1 .6M13.9 19.2l1-.6M21.1 14.4l1-.6"/></svg></a><a class="ic " data-p="acct" role="button" tabindex="0" title="Account" aria-label="Account" onclick="acct()" onkeydown="if(event.key==='Enter')this.click()"><span class="av" id="uav"></span></a><a class="ic " data-p="out" role="button" tabindex="0" title="Logout" aria-label="Logout" onclick="logout()" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></a></div></div><div id="app"></div><script>
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],app=$('#app');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const sv=(d,x='')=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" ${x}>${d}</svg>`;
@@ -90,9 +95,9 @@ I.plus=sv('<path d="M12 5v14M5 12h14"/>');I.usr=sv('<circle cx="12" cy="8" r="4"
 const setBrand=n=>{const i=n.indexOf('/'),h=i<0?esc(n):esc(n.slice(0,i))+'<em style="font-style:normal;color:var(--nb)">'+esc(n.slice(i))+'</em>';$('#bn').innerHTML=h;document.title=n.replace(/\//g,'')};
 const LD='<div class=spn><div class=ring></div></div>',ARC=/\.(zip|rar|tar|tar\.gz|tgz|tar\.xz|txz|tar\.bz2|tbz2|xz|gz)$/i;
 let timer,es,bz,ME=null;const clear=()=>{clearInterval(timer);es&&es.close();es=null;$$('.pop,.sbar,.drw').forEach(e=>e.remove())},rmbar=()=>$$('.sbar').forEach(e=>e.remove());
-const view=c=>{app.className=c||'';window.scrollTo(0,0)},shell=on=>{$('#links').style.display=on?'':'none';$$('#links .adm').forEach(a=>a.style.display=ME&&ME.role==='admin'?'':'none')},mb=b=>(b/1048576).toFixed(1)+' MB',dur=(ms,long)=>{const U=[['y',31536000,'year'],['m',2592000,'month'],['w',604800,'week'],['d',86400,'day'],['h',3600,'hour'],['m',60,'minute'],['s',1,'second']];let s=Math.floor(ms/1000),o=[];for(const[a,n,w]of U){const v=Math.floor(s/n);s-=v*n;if(!v||(a==='s'&&ms>=3600000))continue;o.push(long?v+' '+w+(v>1?'s':''):v+a)}return o.length?o.join(' '):(long?'0 seconds':'0s')};
-(()=>{const set=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('ls-theme',t)}catch{}$('#tg').checked=t==='dark';$('#tl').textContent=t==='dark'?'Dark':'Light';$('meta[name=theme-color]').content=t==='dark'?'#08090a':'#f7f7f8'};
- set(document.documentElement.dataset.theme==='light'?'light':'dark');$('#tg').onchange=e=>set(e.target.checked?'dark':'light')})();
+const view=c=>{app.className=c||'';window.scrollTo(0,0)},shell=on=>{$('#links').style.display=on?'':'none';avatar();$$('#links .adm').forEach(a=>a.style.display=ME&&ME.role==='admin'?'':'none')},mb=b=>(b/1048576).toFixed(1)+' MB',dur=(ms,long)=>{const U=[['y',31536000,'year'],['m',2592000,'month'],['w',604800,'week'],['d',86400,'day'],['h',3600,'hour'],['m',60,'minute'],['s',1,'second']];let s=Math.floor(ms/1000),o=[];for(const[a,n,w]of U){const v=Math.floor(s/n);s-=v*n;if(!v||(a==='s'&&ms>=3600000))continue;o.push(long?v+' '+w+(v>1?'s':''):v+a)}return o.length?o.join(' '):(long?'0 seconds':'0s')};
+(()=>{const set=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('ls-theme',t)}catch{}$('meta[name=theme-color]').content=t==='dark'?'#08090a':'#f7f7f8'};
+ set(document.documentElement.dataset.theme==='light'?'light':'dark');window.setMode=set})();
 function toast(t,e){const d=document.createElement('div');d.className='toast'+(e?' e':'');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
 const ov=()=>{const d=document.createElement('div');d.className='ov';document.body.appendChild(d);return d};
 function busy(t,p){if(!bz){bz=ov();bz.innerHTML='<div class=ld><div class=ring></div><div id=bt></div><div class=pb id=bw><i id=bp></i></div></div>'}$('#bt',bz).textContent=t;$('#bw',bz).style.display=p==null?'none':'block';if(p!=null)$('#bp',bz).style.width=p+'%'}
@@ -119,7 +124,7 @@ async function userPicker(host,sel,legacyAll){
   $$('[data-u]',box).forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.u):sel.delete(c.dataset.u);count()})};
  inp.oninput=draw;draw();count()}
 // ---- Admin Panel ----
-const ADM=[['servers','Server List',I.con],['users','Users',I.grp],['panel','Panel Settings',I.cog],['node','Node',I.cpu]];
+const ADM=[['servers','Server List',I.con],['users','Users',I.grp],['panel','Panel Settings',I.cog],['bot','Telegram Bot',sv('<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>')],['node','Node',I.cpu]];
 function adminPage(tab){clear();view();shell(1);if(!ME||ME.role!=='admin')return home();
  app.innerHTML='<div class=ahd><button class="g hb" id=hb aria-label="Open admin menu" aria-expanded="false" aria-controls="adr">'+I.menu+'</button><div style="flex:1;min-width:0"><div class=lb style="margin:0">Admin Panel</div><h2 class=pt id=at></h2></div></div><div id=ac></div>';
  const d=document.createElement('div');d.className='drw';d.id='adr';
@@ -127,7 +132,7 @@ function adminPage(tab){clear();view();shell(1);if(!ME||ME.role!=='admin')return
  document.body.appendChild(d);
  const hb=$('#hb'),open=o=>{d.classList.toggle('open',o);hb.setAttribute('aria-expanded',String(o));if(o){const on=$('.dnav button.on',d);on&&on.focus()}else hb.focus()};
  const key=e=>{if(!d.isConnected){document.removeEventListener('keydown',key);return}if(e.key==='Escape'&&d.classList.contains('open'))open(false)};document.addEventListener('keydown',key);
- const go=t=>{tab=t;clearInterval(timer);$$('.dnav button',d).forEach(b=>b.className=b.dataset.a===t?'on':'');$('#at').textContent=ADM.find(x=>x[0]===t)[1];const c=$('#ac');c.innerHTML='';({servers:admServers,users:admUsers,panel:admPanel,node:admNode})[t](c)};
+ const go=t=>{tab=t;clearInterval(timer);$$('.dnav button',d).forEach(b=>b.className=b.dataset.a===t?'on':'');$('#at').textContent=ADM.find(x=>x[0]===t)[1];const c=$('#ac');c.innerHTML='';({servers:admServers,users:admUsers,panel:admPanel,bot:admBot,node:admNode})[t](c)};
  hb.onclick=()=>open(!d.classList.contains('open'));$('#dc',d).onclick=()=>open(false);$('.bg',d).onclick=()=>open(false);
  $$('.dnav button',d).forEach(b=>b.onclick=()=>{open(false);go(b.dataset.a)});go(tab||'panel')}
 async function admPanel(c){const n=await J('/panel');
@@ -135,6 +140,22 @@ async function admPanel(c){const n=await J('/panel');
  const prev=()=>{const v=$('#pn3',c).value.trim()||'LOCAL/SERVERS',i=v.indexOf('/');$('#pv',c).innerHTML='<b></b>'+(i<0?esc(v):esc(v.slice(0,i))+'<em style="font-style:normal;color:var(--nb)">'+esc(v.slice(i))+'</em>')};
  $('#pn3',c).value=n.name;$('#pn3',c).oninput=prev;prev();
  $('#pn4',c).onclick=async()=>{try{const r=await post('/panel',{name:$('#pn3',c).value});setBrand(r.name);toast('Panel name updated')}catch{}}}
+async function admBot(c){
+ const st=await J('/bot');
+ c.innerHTML=`<div class=card style="max-width:480px"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><div style="flex:1"><div class=lb style="margin:0">Telegram Bot</div><b id=bs></b></div><span class="pill n" id=bp></span></div>
+ <p class=mu id=be style="color:var(--er);margin:6px 0"></p>
+ <div class=lb style="margin-top:12px">Admin Telegram ID</div><input id=bo inputmode=numeric autocomplete=off placeholder="e.g. 123456789">
+ <div class=mu style="margin:4px 0 12px">Get it from @userinfobot. This account owns the bot and can use /allow.</div>
+ <div class=lb>Bot token</div><input id=bt type=password autocomplete=off placeholder="123456:ABC… from @BotFather">
+ <div class=mu id=bh style="margin:4px 0 14px"></div>
+ <div class=row><button class=f1 id=bv>Save</button><button class=ok id=bg>Start</button><button class=er id=bx>Stop</button></div></div>`;
+ const draw=r=>{st.running=r.running;$('#bs',c).textContent=r.running?'Running as @'+r.bot:'Stopped';const p=$('#bp',c);p.textContent=r.running?'ONLINE':'OFFLINE';p.className='pill n '+(r.running?'running':'');
+  $('#be',c).textContent=r.error||'';$('#bo',c).value=r.owner;$('#bh',c).textContent=r.tokenSet?'Token saved ('+r.tokenHint+'). Leave empty to keep it.':'No token saved yet.';
+  $('#bg',c).style.display=r.running?'none':'';$('#bx',c).style.display=r.running?'':'none'};
+ draw(st);
+ const act=async(b,msg)=>{try{draw(await post('/bot',b));$('#bt',c).value='';toast(msg)}catch{try{draw(await J('/bot'))}catch{}}};
+ $('#bv',c).onclick=()=>act({action:'save',owner:$('#bo',c).value,token:$('#bt',c).value},'Saved');
+ $('#bg',c).onclick=()=>act({action:'start'},'Bot started');$('#bx',c).onclick=()=>act({action:'stop'},'Bot stopped')}
 async function admNode(c){
  c.innerHTML='<div id=nb>'+LD+'</div>';
  const bar=(u,t)=>`<div class=pb><i style="width:${t?Math.min(100,u/t*100).toFixed(1):0}%"></i></div>`;
@@ -186,7 +207,7 @@ async function home(){clear();view();shell(1);
   if(Date.now()-ut>15000){try{ul=await J('/users')}catch{}ut=Date.now()}
   const by=Object.fromEntries(ul.map(u=>[u.id,u])),isU=s=>!Array.isArray(s.users)||s.users.some(i=>by[i]&&by[i].role==='member'),A=l.filter(s=>!isU(s)),B=l.filter(isU);
   const sec=(t,a)=>`<div class=lb style="margin:18px 0 8px">${t} · ${a.length}</div>`+(a.map(s=>row(s,ownersHtml(s,by))).join('')||'<p class=mu style="margin:0 0 8px">None</p>');
-  $('#box').innerHTML=l.length?sec('Admin servers',A)+sec('User servers',B):'<p class=mu>No servers yet. Open the gear icon (Admin Panel) → Server List → Create Server.</p>'};
+  $('#box').innerHTML=l.length?sec('Admin servers',A)+sec('User servers',B):'<p class=mu>No servers yet. Open the Admin icon → Server List → Create Server.</p>'};
  await draw();timer=setInterval(draw,3000)}
 function admServer(d){const MC=['vanilla','paper','purpur','spigot','fabric','bedrock'],sel=new Set();
  d.innerHTML=`<div class=card><div class=lb>Name</div><input id=cn placeholder="my-server"><div class=lb style="margin-top:12px">Description</div><input id=cd><div class=lb style="margin-top:12px">Egg</div><select id=ct><optgroup label="Generic"><option value=node>Node.js</option><option value=python>Python</option><option value=custom>Custom (empty)</option></optgroup><optgroup label="Minecraft"><option value=vanilla>Minecraft Vanilla (Java)</option><option value=paper>Paper</option><option value=purpur>Purpur</option><option value=spigot>Spigot (BuildTools, slow)</option><option value=fabric>Fabric (mods)</option><option value=bedrock>Bedrock (PowerNukkitX)</option></optgroup></select>
@@ -313,6 +334,7 @@ function card(){const d=document.createElement('div');d.className='card';d.style
   const seg=(k,list)=>`<div class=seg>${list.map(([v,t])=>`<button data-k=${k} data-v=${v} class="g ${L[k]===v?'on':''}">${t}</button>`).join('')}</div>`;
   const range=(k,t,min,max,u)=>`<div><div class=lb>${t}: <span>${L[k]}${u}</span></div><input type=range data-r=${k} data-u="${u}" min=${min} max=${max} value=${L[k]}></div>`;
   d.innerHTML=`<div class=stack><div><b>Appearance</b><div class=mu>Saved on this device only.</div></div>
+  <div><div class=lb>Mode</div><div class=seg>${[['dark','Dark'],['light','Light']].map(([m,t])=>`<button data-mode=${m} class="g ${R.dataset.theme===m?'on':''}">${t}</button>`).join('')}</div></div>
   <div><div class=lb>Style</div>${seg('style',[['precision','Precision Dark'],['brutal','Neo-Brutalism'],['glass','Tactile Glass']])}</div>
   <div><div class=lb>Color accent</div><div class=sws>${['#4f8cff','#8b5cf6','#ec4899','#ef4444','#f59e0b','#10b981','#06b6d4'].map(c=>`<button data-c="${c}" style="background:${c}" class="${c===L.accent?'on':''}" aria-label="${c}"></button>`).join('')}<input type=color value="${L.accent}" aria-label="Custom color"></div></div>
   <div><div class=lb>Custom background</div><input type=file accept="image/*"></div>
@@ -320,7 +342,7 @@ function card(){const d=document.createElement('div');d.className='card';d.style
   ${range('size','Custom size',10,200,'%')}${range('blur','Blur',0,30,'px')}${range('dim','Readability overlay',0,90,'%')}
   <div class=row><button class=g data-x=bg>Remove background</button><button class=g data-x=all>Reset all</button></div></div>`;
   const redraw=()=>{const n=card();d.replaceWith(n)};
-  d.onclick=e=>{const b=e.target.closest('button');if(!b)return;const{k,v,c,x}=b.dataset;
+  d.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mode){setMode(b.dataset.mode);return redraw()}const{k,v,c,x}=b.dataset;
     if(k)L[k]=v;if(c)L.accent=c;if(x){img=null;put(BG,null);document.body.style.background='';if(x==='all')L={...DEF}}save();redraw()};
   d.oninput=e=>{const t=e.target;if(t.dataset.r){L[t.dataset.r]=+t.value;t.previousElementSibling.firstElementChild.textContent=t.value+t.dataset.u;save()}else if(t.type==='color'){L.accent=t.value;save()}};
   d.onchange=async e=>{const t=e.target;if(t.type!=='file'||!t.files[0])return;try{img=await shrink(t.files[0]);apply();if(!put(BG,img))toast('Image too large to save, it will be lost on reload',1)}catch{toast('Cannot read that image',1)}};
@@ -328,4 +350,9 @@ function card(){const d=document.createElement('div');d.className='card';d.style
 const base=acct;acct=function(){base();app.appendChild(card())};
 apply()})();
 </script>
-</body></html>
+<script>
+// avatar with the first letter of the username, and the active icon in the top bar
+function avatar(){const e=document.getElementById('uav');if(!e||!ME)return;let h=0;for(const ch of ME.username)h=(h*31+ch.charCodeAt(0))%360;e.textContent=ME.username[0];e.style.background='hsl('+h+',62%,50%)'}
+(()=>{const mark=n=>document.querySelectorAll('#links [data-p]').forEach(a=>a.classList.toggle('on',a.dataset.p===n));
+ for(const[fn,k]of[['home','servers'],['adminPage','admin'],['acct','acct']]){const f=window[fn];window[fn]=function(){mark(k);return f.apply(this,arguments)}}})();
+</script></body></html>

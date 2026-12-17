@@ -33,18 +33,22 @@ The function of this bot is to create users and servers.`}
 
 module.exports=function startBot(panel,root){
   const file=path.join(root,'telegram.json');let cfg={};
-  try{cfg=JSON.parse(fs.readFileSync(file))}catch(e){if(e.code!=='ENOENT')return console.log('[bot] telegram.json is invalid: '+e.message)}
-  const token=process.env.TELEGRAM_BOT_TOKEN||cfg.token,owner=String(process.env.TELEGRAM_OWNER_ID||cfg.owner||'');
-  if(!token)return; // bot is optional
-  if(!/^\d+$/.test(owner))return console.log('[bot] owner ID is not set, bot not started');
+  try{cfg=JSON.parse(fs.readFileSync(file))}catch(e){if(e.code!=='ENOENT')console.log('[bot] telegram.json is invalid: '+e.message)}
   cfg.allowed=Array.isArray(cfg.allowed)?cfg.allowed.map(String):[];
-  const saveCfg=()=>fs.writeFileSync(file,JSON.stringify(cfg,null,1),{mode:0o600});
-  const API=(process.env.TG_API||'https://api.telegram.org')+'/bot'+token+'/';
+  let token=process.env.TELEGRAM_BOT_TOKEN||cfg.token||'',owner=String(process.env.TELEGRAM_OWNER_ID||cfg.owner||'');
+  const saveCfg=()=>fs.writeFileSync(file,JSON.stringify({...cfg,token,owner},null,1),{mode:0o600});
+  const BASE=process.env.TG_API||'https://api.telegram.org';
+  let run=0,ctl=null,botName='',lastError=''; // run = id of the active polling loop, 0 = stopped
   const S={}; // per-user wizard state
 
   async function api(method,body={}){
-    const r=await fetch(API+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(65000)});
-    const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.description||method+' failed'),{code:j.error_code});return j.result}
+    // per-call abort: a 65 s timeout, or the stop button (AbortSignal.any needs a newer Node than 18)
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),65000),stopper=ctl,h=()=>c.abort();
+    if(stopper)stopper.signal.addEventListener('abort',h,{once:true});
+    try{
+      const r=await fetch(BASE+'/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});
+      const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.description||method+' failed'),{code:j.error_code});return j.result
+    }finally{clearTimeout(t);if(stopper)stopper.signal.removeEventListener('abort',h)}}
   const post=(chat,text,kb)=>api('sendMessage',{chat_id:chat,text,...(kb?{reply_markup:{inline_keyboard:kb}}:{})});
   const del=(chat,message_id)=>api('deleteMessage',{chat_id:chat,message_id}).catch(()=>{});
   const last={}; // the one temporary menu/prompt per chat
@@ -174,18 +178,42 @@ module.exports=function startBot(panel,root){
     return serverAction(chat,id,a,val);
   }
 
-  (async()=>{let offset=0;console.log('[bot] Telegram bot is running');
-    for(;;){
+  async function loop(id){
+    let offset=0;
+    while(run===id){
       try{
         for(const up of await api('getUpdates',{offset,timeout:50,allowed_updates:['message','callback_query']})){
+          if(run!==id)return;
           offset=up.update_id+1;const src=up.message||up.callback_query;
           try{if(up.message)await onMessage(up.message);else if(up.callback_query)await onCallback(up.callback_query)}
           catch(e){const chat=up.message?src.chat.id:src.message&&src.message.chat.id;if(chat)await send(chat,'⚠️ '+e.message).catch(()=>{})}
         }
       }catch(e){
-        if(e.code===401||e.code===404)return console.log('[bot] invalid token, bot stopped');
+        if(run!==id)return;
+        if(e.code===401||e.code===404){lastError='Invalid bot token';run=0;return console.log('[bot] invalid token, bot stopped')}
         console.log('[bot] '+e.message+', retrying in 5 seconds');await new Promise(r=>setTimeout(r,5000));
       }
     }
-  })();
+  }
+  const control={
+    info:()=>({running:run>0,bot:botName,owner,tokenSet:!!token,tokenHint:token?'••••'+token.slice(-4):'',allowed:cfg.allowed.length,error:lastError}),
+    async start(){
+      if(!token)throw new Error('Set a bot token first');
+      if(!/^\d+$/.test(owner))throw new Error('Set the admin Telegram ID first');
+      control.stop(false);lastError='';ctl=new AbortController();
+      try{botName=(await api('getMe')).username}
+      catch(e){ctl=null;lastError='Telegram rejected the token: '+e.message;throw new Error(lastError)}
+      ctl=new AbortController();run=Date.now();cfg.enabled=true;saveCfg();console.log('[bot] Telegram bot is running as @'+botName);loop(run);
+    },
+    stop(persist=true){run=0;if(ctl)ctl.abort();ctl=null;for(const k in S)delete S[k];for(const k in last)delete last[k];if(persist){cfg.enabled=false;saveCfg();console.log('[bot] Telegram bot stopped')}},
+    async save(b){ // blank token keeps the current one
+      const t=String(b.token||'').trim(),o=String(b.owner||'').trim();
+      if(t&&!/^\d{5,}:[\w-]{30,}$/.test(t))throw new Error('That does not look like a bot token (from @BotFather)');
+      if(!/^\d{4,20}$/.test(o))throw new Error('Admin ID must be a number (get it from @userinfobot)');
+      const was=run>0;if(t)token=t;owner=o;saveCfg();
+      if(was)await control.start();
+    },
+  };
+  if(token&&cfg.enabled!==false&&/^\d+$/.test(owner))control.start().catch(e=>console.log('[bot] '+e.message));
+  return control;
 };

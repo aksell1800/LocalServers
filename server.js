@@ -52,6 +52,7 @@ const diskVal=v=>{v=Math.floor(+v)||0;if(v<0||(v>0&&v<100))throw new Error('Disk
 const used=async s=>(parseInt((await ex('du',['-sk',dir(s.id)])).out)||0)*1024;
 async function room(s,extra=0){if(!s.diskLimit)return;const n=await used(s)+extra;if(extra?n>s.diskLimit*1048576:n>=s.diskLimit*1048576)throw new Error('Disk limit of '+s.diskLimit+' MB reached. Delete some files first.')}
 setInterval(async()=>{for(const s of servers){if(!s.diskLimit||!R(s.id).proc)continue;try{if(await used(s)>s.diskLimit*1048576){push(s.id,'\x1b[31m[panel] Disk limit of '+s.diskLimit+' MB exceeded, server stopped\x1b[0m\n');stop(s,'SIGKILL')}}catch{}}},10000);
+let bot=null; // Telegram bot controller
 const capped=s=>s.cpuLimit>0&&s.cpuLimit<NCPU*100;
 const coreCount=s=>capped(s)?Math.max(1,Math.ceil(s.cpuLimit/100)):NCPU;
 servers.forEach(s=>{if(s.cores>0&&!s.cpuLimit)s.cpuLimit=s.cores*100;delete s.cores});
@@ -166,6 +167,10 @@ http.createServer(async(req,res)=>{
       saveUsers();return send(res,200,list());}
     return send(res,404,'not found','text/plain');}
   if(parts[1]==='node'){if(!isAdmin)return deny(res);return send(res,200,nodeInfo())}
+  if(parts[1]==='bot'){if(!isAdmin)return deny(res);
+    if(!bot)throw new Error('Bot module is not available');
+    if(req.method==='POST'){if(b.action==='start')await bot.start();else if(b.action==='stop')bot.stop();else if(b.action==='save')await bot.save(b);else throw new Error('Unknown action')}
+    return send(res,200,bot.info())}
   if(parts[1]==='mc')return send(res,200,await mc.versions(q.get('egg')));
   if(parts[1]!=='servers')return send(res,404,'not found','text/plain');
   if(parts.length===2){
@@ -235,5 +240,5 @@ http.createServer(async(req,res)=>{
   send(res,404,'not found','text/plain');
  }catch(e){try{send(res,400,e.message,'text/plain')}catch{}}
 }).listen(PORT,'0.0.0.0',()=>{console.log('\nLocal Servers running at http://localhost:'+PORT+(newAdminPw?'\nFirst login -> username: admin   password: '+newAdminPw+'\n':'\n'));servers.filter(s=>s.auto).forEach(s=>run(s,s.startup));
-  startBot({createAccount,checkUsername,createServer,users:()=>users,servers:()=>servers,status:id=>R(id).proc?'running':R(id).installing?'installing':'offline',eggs:mc.EGGS,types:()=>[...Object.keys(TPL).filter(t=>t!=='custom'),...Object.keys(mc.EGGS)],versions:mc.versions,url:()=>'http://'+ip()+':'+PORT},ROOT);});
+  bot=startBot({createAccount,checkUsername,createServer,users:()=>users,servers:()=>servers,status:id=>R(id).proc?'running':R(id).installing?'installing':'offline',eggs:mc.EGGS,types:()=>[...Object.keys(TPL).filter(t=>t!=='custom'),...Object.keys(mc.EGGS)],versions:mc.versions,url:()=>'http://'+ip()+':'+PORT},ROOT);});
 for(const sg of['SIGINT','SIGTERM'])process.on(sg,()=>{for(const id in RT)if(RT[id].proc)kill(RT[id].proc,'SIGTERM');setTimeout(()=>process.exit(),500)});
