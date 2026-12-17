@@ -60,6 +60,15 @@ textarea#ed{height:52vh;font:13px ui-monospace,monospace;white-space:pre;overflo
 .nav a.ic:hover,.nav a.ic.on{color:var(--nb)}.nav a.ic.on::after{content:"";position:absolute;left:9px;right:9px;bottom:-11px;height:2px;border-radius:2px;background:var(--nb)}
 .av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 14px/1 Inter,system-ui,sans-serif;color:#fff;text-transform:uppercase;box-shadow:0 0 0 2px var(--ln)}.nav a.ic.on .av{box-shadow:0 0 0 2px var(--nb)}
 #nav{flex-wrap:nowrap}.nav .brand{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav .sw,#links{flex:none}@media(max-width:560px){#tl{display:none}.nav{padding-left:12px;padding-right:12px;gap:2px}.nav a.ic{width:38px}}
+/* file manager */
+.cbx{display:inline-flex;align-items:center;flex:none;cursor:pointer}.cbx input{-webkit-appearance:none;appearance:none;width:22px;height:22px;min-height:0;padding:0;margin:0;border:2px solid var(--ln);border-radius:6px;background:var(--s2);display:grid;place-content:center;cursor:pointer;transition:background .12s,border-color .12s}
+.cbx input:checked,.cbx input:indeterminate{background:var(--nb);border-color:var(--nb)}
+.cbx input:checked::after{content:"";width:6px;height:11px;border:solid var(--onnb,#fff);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.cbx input:indeterminate::after{content:"";width:10px;height:2.5px;background:var(--onnb,#fff);border-radius:2px}
+[data-style=brutal] .cbx input{border-radius:0}
+.fmh{display:flex;align-items:center;gap:14px;padding:4px 2px 14px}.fmh .crumb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;word-break:break-all;color:var(--mu)}.fmh .crumb a{color:var(--tx);cursor:pointer}.fmh .crumb i{font-style:normal;color:var(--mu)}
+.fmb{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.fmb button{min-height:46px}
+.f .cbx{margin-right:12px}
 /* layout tidy-up */
 .stack{display:grid;gap:14px}body{font:14px/1.55 Inter,system-ui,sans-serif}#app{padding:20px 16px 96px}.nav{padding:10px max(16px,calc((100% - 968px)/2))}
 .card{padding:18px;margin-bottom:14px}.stat{padding:12px 14px}input,select,textarea{padding:11px 13px}button{min-height:40px;font-weight:600}.row{gap:10px}.pt{font-size:20px;letter-spacing:-.01em}
@@ -244,18 +253,29 @@ async function srv(id,tab0){clear();view();shell(1);let tab=tab0||'console',cwd=
    $('#pc',d).onclick=()=>{d.remove();r(null)};$('#po2',d).onclick=()=>{d.remove();r(cur)};const up=$('[data-up]',d);up&&(up.onclick=()=>{cur=cur.split('/').slice(0,-1).join('/');draw()});
    $$('[data-d]',d).forEach(e=>e.onclick=()=>{cur=(cur?cur+'/':'')+l[e.dataset.d].name;draw()})};draw()})}
  async function files(p){cwd=p;rmbar();tc().innerHTML=LD;const l=await J(U+'/files?path='+encodeURIComponent(p)),j=n=>(p?p+'/':'')+n,u=(a,n)=>U+'/'+a+'?path='+encodeURIComponent(j(n));
-  const upd=()=>{const b=$('.sbar');if(!b)return;$('#sbn',b).textContent=sel.size+' selected';$$('button.need',b).forEach(x=>x.disabled=!sel.size)};
-  const segs=p.split('/').filter(Boolean),crumb='<a data-p="">root</a>'+segs.map((s,i)=>`<i>/</i><a data-p="${esc(segs.slice(0,i+1).join('/'))}">${esc(s)}</a>`).join('');
-  tc().innerHTML=`<div class=card><div class="crumb mono" style="word-break:break-all;margin-bottom:10px">${crumb}</div><div class=row style="margin-bottom:6px"><button class=g id=fs>${selMode?'Cancel select':'Select'}</button><button class=g id=fd>+ Directory</button><button class=g id=fn>+ File</button><button class=f1 id=fl>Upload</button><input type=file id=fi hidden multiple></div>`+
-  l.map((f,i)=>`<div class=f data-r=${i}>${selMode?`<input type=checkbox data-c=${i} ${sel.has(f.name)?'checked':''}>`:''}<span class=ic>${f.dir?I.dir:ARC.test(f.name)?I.arc:I.file}</span><span class=n data-i=${i}>${esc(f.name)}</span><span class=mu>${f.dir?'':(f.size/1024).toFixed(1)+' KB · '}${new Date(f.mtime).toLocaleDateString()}</span>${selMode?'':`<button class=dt data-m=${i}>${I.dots}</button>`}</div>`).join('')+(l.length?'':'<p class=mu>This folder is empty</p>')+'</div>'+(selMode?'<div style="height:70px"></div>':'');
+  const items=()=>[...sel].map(j);
+  const upd=()=>{ // select-all state, and the Move / Archive / Delete bar that shows while something is selected
+    const all=$('#fall');all.checked=l.length>0&&sel.size===l.length;all.indeterminate=sel.size>0&&sel.size<l.length;
+    let b=$('.sbar');
+    if(!sel.size){b&&b.remove();$('#fsp').style.height='0';return}
+    $('#fsp').style.height='80px';
+    if(!b){b=document.createElement('div');b.className='sbar';b.innerHTML='<span class=mu id=sbn style="flex:1"></span><button class=n id=sbm>Move</button><button class=n id=sbz>Archive</button><button class="er n" id=sbd>Delete</button>';document.body.appendChild(b);
+     $('#sbz',b).onclick=()=>cmp(items());
+     $('#sbm',b).onclick=async()=>{const to=await pick(p);if(to==null)return;busy('Moving…');try{await post(U+'/move',{items:items(),to});idle();toast('Moved');sel.clear();files(p)}catch{idle()}};
+     $('#sbd',b).onclick=async()=>{if(await ask('Delete '+sel.size+' item(s)?',{msg:'This cannot be undone.',danger:1,ok:'Delete'})){busy('Deleting…');try{await post(U+'/bulkdelete',{items:items()});idle();toast('Deleted');sel.clear();files(p)}catch{idle()}}}}
+    $('#sbn',b).textContent=sel.size+' selected'};
+  const segs=p.split('/').filter(Boolean),crumb='<i>/</i><a data-p="">home</a><i>/</i><a data-p="">container</a>'+segs.map((s,i)=>`<i>/</i><a data-p="${esc(segs.slice(0,i+1).join('/'))}">${esc(s)}</a>`).join('')+'<i>/</i>';
+  tc().innerHTML=`<div class=card><div class=fmh><label class=cbx><input type=checkbox id=fall aria-label="Select all"></label><div class="crumb mono">${crumb}</div></div><button class=g id=fd style="width:100%;min-height:46px;margin-bottom:10px">Create Directory</button><div class=fmb><button class=f1 id=fl>Upload</button><button class=f1 id=fn>New File</button></div><input type=file id=fi hidden multiple>`+
+  l.map((f,i)=>`<div class=f data-r=${i}><label class=cbx><input type=checkbox data-c=${i} ${sel.has(f.name)?'checked':''} aria-label="Select ${esc(f.name)}"></label><span class=ic>${f.dir?I.dir:ARC.test(f.name)?I.arc:I.file}</span><span class=n data-i=${i}>${esc(f.name)}</span><span class=mu>${f.dir?'':(f.size/1024).toFixed(1)+' KB · '}${new Date(f.mtime).toLocaleDateString()}</span><button class=dt data-m=${i}>${I.dots}</button></div>`).join('')+(l.length?'':'<p class=mu>This folder is empty</p>')+'</div><div id=fsp></div>';
   $$('.crumb a',tc()).forEach(a=>a.onclick=()=>{sel.clear();files(a.dataset.p)});
   $('#fn').onclick=async()=>{const n=await ask('New file',{label:'File name',ok:'Create'});n&&edit(j(n),true)};
   $('#fd').onclick=async()=>{const n=await ask('Create directory',{label:'Directory name',ok:'Create'});if(n){await post(u('mkdir',n));files(p)}};
-  $('#fs').onclick=()=>{selMode=!selMode;sel.clear();files(p)};$('#fl').onclick=()=>$('#fi').click();
+  $('#fl').onclick=()=>$('#fi').click();
+  $$('[data-c]',tc()).forEach(c=>c.onchange=()=>{const f=l[c.dataset.c];c.checked?sel.add(f.name):sel.delete(f.name);upd()});
+  $('#fall').onchange=e=>{e.target.checked?l.forEach(f=>sel.add(f.name)):sel.clear();$$('[data-c]',tc()).forEach(c=>c.checked=sel.has(l[c.dataset.c].name));upd()};
   $('#fi').onchange=async e=>{for(const f of [...e.target.files]){busy('Uploading '+f.name,0);try{await xput('/api'+u('file',f.name),f,v=>busy('Uploading '+f.name+' ('+v+'%)',v))}catch(x){idle();toast(x.message,1);continue}idle();
     if(ARC.test(f.name)&&await ask('Extract archive?',{msg:f.name,ok:'Extract'}))await unar(j(f.name),f.name)}files(p)};
-  $$('[data-i]',tc()).forEach(e=>e.onclick=()=>{if(selMode)return;const f=l[e.dataset.i];sel.clear();f.dir?files(j(f.name)):edit(j(f.name))});
-  $$('.f[data-r]',tc()).forEach(r=>r.onclick=e=>{if(!selMode)return;const f=l[r.dataset.r],c=$('[data-c]',r);if(e.target!==c)c.checked=!c.checked;c.checked?sel.add(f.name):sel.delete(f.name);upd()});
+  $$('[data-i]',tc()).forEach(e=>e.onclick=()=>{const f=l[e.dataset.i];sel.clear();f.dir?files(j(f.name)):edit(j(f.name))});
   const cmp=async items=>{busy('Compressing…');try{const r=await post(U+'/compress',{dir:p,items});idle();toast('Created '+r.name);sel.clear();files(p)}catch{idle()}};
   $$('[data-m]',tc()).forEach(b=>b.onclick=()=>{const f=l[b.dataset.m],m=[];
    if(!f.dir&&ARC.test(f.name))m.push({t:'Unarchive',f:async()=>{await unar(j(f.name),f.name)&&files(p)}});
@@ -265,11 +285,7 @@ async function srv(id,tab0){clear();view();shell(1);let tab=tab0||'console',cwd=
     {t:'Copy',f:async()=>{await post(U+'/copy',{items:[j(f.name)]});toast('Copied');files(p)}},{t:'Compress',f:()=>cmp([j(f.name)])});
    if(!f.dir)m.push({t:'Download',f:()=>location='/api'+u('download',f.name)});
    m.push({t:'Delete',d:1,f:async()=>{if(await ask('Delete?',{msg:f.name,danger:1,ok:'Delete'})){await post(u('delete',f.name));files(p)}}});pop(b,m)});
-  if(selMode){const b=document.createElement('div');b.className='sbar';b.innerHTML='<span class=mu id=sbn style="flex:1"></span><button class="g n" id=sba>All</button><button class="n need" id=sbm>Move</button><button class="n need" id=sbz>Compress</button><button class="er n need" id=sbd>Delete</button>';document.body.appendChild(b);upd();const items=()=>[...sel].map(j);
-   $('#sba',b).onclick=()=>{if(sel.size===l.length)sel.clear();else l.forEach(f=>sel.add(f.name));$$('[data-c]',tc()).forEach(c=>c.checked=sel.has(l[c.dataset.c].name));upd()};
-   $('#sbz',b).onclick=()=>cmp(items());
-   $('#sbm',b).onclick=async()=>{const to=await pick(p);if(to==null)return;busy('Moving…');try{await post(U+'/move',{items:items(),to});idle();toast('Moved');sel.clear();files(p)}catch{idle()}};
-   $('#sbd',b).onclick=async()=>{if(await ask('Delete '+sel.size+' item(s)?',{msg:'This cannot be undone.',danger:1,ok:'Delete'})){busy('Deleting…');try{await post(U+'/bulkdelete',{items:items()});idle();toast('Deleted');sel.clear();files(p)}catch{idle()}}}}}
+  upd()}
  async function edit(fp,isNew){rmbar();selMode=false;sel.clear();const t=isNew?'':await(await api(U+'/file?path='+encodeURIComponent(fp))).text();
   tc().innerHTML=`<div class=card><div class="lb mono" style="word-break:break-all">${esc(fp)}</div><textarea id=ed spellcheck=false></textarea><div class=row style="margin-top:12px"><button class=f1 id=es2>Save content</button><button class=g id=eb>Cancel</button></div></div>`;$('#ed').value=t;
   $('#es2').onclick=async()=>{await api(U+'/file?path='+encodeURIComponent(fp),{method:'PUT',body:$('#ed').value});toast('Saved')};$('#eb').onclick=()=>files(cwd)}
@@ -295,9 +311,9 @@ async function srv(id,tab0){clear();view();shell(1);let tab=tab0||'console',cwd=
    $$('[data-e]',tc()).forEach(c=>c.onchange=async()=>{await put(l.map((t,i)=>i==c.dataset.e?{...t,enabled:c.checked}:t))});
    $$('[data-m]',tc()).forEach(b=>b.onclick=()=>{const i=+b.dataset.m,t=l[i];pop(b,[{t:'Run now',f:async()=>{await post(U+'/schedules?run='+t.id);toast('Schedule executed');sch()}},{t:'Edit',f:async()=>{const n=await form(t);if(n){await put(l.map((x,k)=>k===i?n:x));draw()}}},{t:'Delete',d:1,f:async()=>{if(await ask('Delete schedule?',{msg:t.name,danger:1,ok:'Delete'})){await put(l.filter((x,k)=>k!==i));draw()}}}])})};
   draw()}
- function stp(){tc().innerHTML=`<div class=card><div class=lb>Startup command</div><input id=sc class=mono><p class=mu style="margin:6px 0 0">{MEM} is replaced by the memory limit in MB (default 1024).</p><div class=row style="margin:8px 0 14px"><button class=g id=pn>Node.js preset</button><button class=g id=pp>Python preset</button></div><div class=lb>Environment variables (one KEY=value per line)</div><textarea id=ev spellcheck=false style="height:140px;font:13px ui-monospace,monospace"></textarea><br><br><button class=f1 id=ss>Save changes</button></div>`;
-  $('#sc').value=S.startup;$('#ev').value=Object.entries(S.env||{}).map(([k,v])=>k+'='+v).join('\n');$('#pn').onclick=()=>$('#sc').value='node index.js';$('#pp').onclick=()=>$('#sc').value='python main.py';
-  $('#ss').onclick=async()=>{const e={};$('#ev').value.split('\n').forEach(x=>{const m=x.match(/^\s*([A-Za-z_]\w*)\s*=(.*)$/);m&&(e[m[1]]=m[2])});await post(U,{startup:$('#sc').value,env:e},'PATCH');toast('Saved');tick()}}
+ function stp(){tc().innerHTML=`<div class=card><div class=lb>Startup command</div><input id=sc class=mono><p class=mu style="margin:6px 0 0">{MEM} is replaced by the memory limit in MB (default 1024).</p><div class=row style="margin:8px 0 14px"><button class=g id=pn>Node.js preset</button><button class=g id=pp>Python preset</button><button class=g id=pa>npm install, then npm start</button></div><div class=lb>After it finishes successfully, switch the startup to</div><input id=st class=mono placeholder="empty = no automation"><label style="display:flex;gap:8px;align-items:center;margin:8px 0 16px"><input type=checkbox id=sk style="width:auto"> Start it right away</label><div class=lb>Environment variables (one KEY=value per line)</div><textarea id=ev spellcheck=false style="height:140px;font:13px ui-monospace,monospace"></textarea><br><br><button class=f1 id=ss>Save changes</button></div>`;
+  $('#sc').value=S.startup;$('#st').value=S.then||'';$('#sk').checked=!!S.thenStart;$('#pa').onclick=()=>{$('#sc').value='npm install';$('#st').value='npm start';$('#sk').checked=true};$('#ev').value=Object.entries(S.env||{}).map(([k,v])=>k+'='+v).join('\n');$('#pn').onclick=()=>$('#sc').value='node index.js';$('#pp').onclick=()=>$('#sc').value='python main.py';
+  $('#ss').onclick=async()=>{const e={};$('#ev').value.split('\n').forEach(x=>{const m=x.match(/^\s*([A-Za-z_]\w*)\s*=(.*)$/);m&&(e[m[1]]=m[2])});await post(U,{startup:$('#sc').value,then:$('#st').value,thenStart:$('#sk').checked,env:e},'PATCH');toast('Saved');tick()}}
  function stg(){tc().innerHTML=`<div class=card><div class=lb>Server name</div><input id=sn2><div class=lb style="margin-top:12px">Description</div><input id=sd2><label class=mu style="display:flex;gap:8px;align-items:center;margin:14px 0"><input type=checkbox id=sa2> Auto-start when panel starts / phone boots</label><button class=f1 id=ss2>Save changes</button></div>
   <div class=card><div class=lb>Resources</div><div class=stack><div><div class=lb>RAM (MB)</div><input id=rl type=number min=0><div class=mu style="margin-top:4px">0 = unlimited</div></div><div><div class=lb>CPU limit (%)</div><input id=rc type=number min=0 step=10 placeholder="0 = unlimited"><div class=mu style="margin-top:4px">100% = 1 core · max ${(S.maxCores||1)*100}%</div></div><div><div class=lb>Disk limit (MB)</div><input id=rk type=number min=0 ${ME&&ME.role==='admin'?'':'disabled'}><div class=mu style="margin-top:4px">0 = unlimited</div></div></div><p class=mu style="margin:10px 0 12px">CPU limit applies immediately. A RAM change reaches the Java heap (-Xmx) after a restart.</p><div class=row><button class=f1 id=rs>Save</button><button class=wa id=rr>Save &amp; restart</button></div></div>
   <div class=card><div class=lb>Information</div><div class="mu mono" style="word-break:break-all">ID: ${esc(S.id)}<br>Egg: ${esc(S.type)}<br>Address: ${esc(S.ip)}<br>Directory: ${esc(S.path||'')}${S.jmajor?'<br>Java: '+S.jmajor+' ('+esc(S.java)+')':''}</div></div>
