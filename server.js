@@ -63,13 +63,16 @@ servers.forEach(s=>{if(/\{JAVA\}/.test(s.startup||'')&&!/ActiveProcessorCount/.t
 function push(id,t){const rt=R(id);rt.log.push(t);if(rt.log.length>800)rt.log.shift();
   for(const c of rt.clients)c.write('data: '+JSON.stringify(t)+'\n\n');}
 function kill(p,sig){try{process.kill(-p.pid,'SIGCONT')}catch{}try{process.kill(-p.pid,sig)}catch{try{p.kill(sig)}catch{}}}
-function run(s,cmd){const rt=R(s.id);if(rt.proc)return;cmd=cmd.replace(/\{MEM\}/g,s.limit||1024).replace(/\{CORES\}/g,coreCount(s)).replace(/\{JAVA\}/g,'\"'+(s.java||'java')+'\"');
+function run(s,cmd){const rt=R(s.id);if(rt.proc)return;const raw=cmd;cmd=cmd.replace(/\{MEM\}/g,s.limit||1024).replace(/\{CORES\}/g,coreCount(s)).replace(/\{JAVA\}/g,'\"'+(s.java||'java')+'\"');
   push(s.id,'\x1b[36m[panel] $ '+cmd+'\x1b[0m\n');
   const p=spawn('sh',['-c',cmd],{cwd:dir(s.id),detached:true,env:{...process.env,PYTHONUNBUFFERED:'1',FORCE_COLOR:'0',npm_config_loglevel:'http',...cpuEnv(s),...(s.env||{})}});
   rt.proc=p;rt.paused=false;rt.th=null;rt.started=Date.now();rt.last=null;rt.stats=null;
   p.stdout.on('data',d=>push(s.id,d.toString()));p.stderr.on('data',d=>push(s.id,d.toString()));
   p.on('error',e=>{push(s.id,'[panel] error: '+e.message+'\n');if(rt.proc===p)rt.proc=null});
-  p.on('close',c=>{if(rt.proc===p){rt.proc=null;rt.stats=null;rt.paused=false}push(s.id,'\x1b[33m[panel] process exited (code '+c+')\x1b[0m\n')});return p;}
+  p.on('close',c=>{if(rt.proc===p){rt.proc=null;rt.stats=null;rt.paused=false}push(s.id,'\x1b[33m[panel] process exited (code '+c+')\x1b[0m\n');
+    // startup automation: after the startup command succeeds (e.g. npm install), switch to the next one (e.g. npm start)
+    if(c===0&&s.then&&raw===s.startup){const next=s.then;s.startup=next;s.then=null;save();push(s.id,'\x1b[32m[panel] Startup switched to: '+next+'\x1b[0m\n');
+      if(s.thenStart)setTimeout(()=>{if(!R(s.id).proc&&s.startup===next)run(s,next)},800)}});return p;}
 function stop(s,sig='SIGTERM'){return new Promise(res=>{const p=R(s.id).proc;if(!p)return res();
   p.once('close',res);kill(p,sig);if(sig!=='SIGKILL')setTimeout(()=>{if(R(s.id).proc===p)kill(p,'SIGKILL')},8000);});}
 
@@ -100,7 +103,7 @@ const eulaOK=s=>{const e=mc.EGGS[s.type];if(!e||e.bedrock)return undefined;try{r
 const DK={};const disk=s=>{const c=DK[s.id]||(DK[s.id]={v:0,t:0});if(Date.now()-c.t>15000){c.t=Date.now();ex('du',['-sk',dir(s.id)]).then(r=>{c.v=(parseInt(r.out)||0)*1024}).catch(()=>{})}return c.v};
 const ip=()=>{for(const l of Object.values(os.networkInterfaces()))for(const a of l||[])if(a.family==='IPv4'&&!a.internal)return a.address;return'127.0.0.1'};
 const info=s=>{const rt=R(s.id);return{...s,cpuLimit:s.cpuLimit||0,maxCores:NCPU,status:rt.proc?'running':rt.installing?'installing':'offline',cpu:rt.stats?rt.stats.cpu:0,ram:rt.stats?rt.stats.ram:0,disk:disk(s),ip:ip(),eulaOK:eulaOK(s),path:dir(s.id),uptime:rt.proc?Date.now()-rt.started:0}};
-const TPL={node:{startup:'node index.js',file:'index.js',code:"console.log('Halo dari Node.js di Termux!');\nsetInterval(()=>console.log('tick',new Date().toLocaleTimeString()),5000);\n"},
+const TPL={node:{startup:'node index.js',extra:{'package.json':'{\n  "name": "my-app",\n  "version": "1.0.0",\n  "main": "index.js",\n  "scripts": {\n    "start": "node index.js"\n  }\n}\n'},file:'index.js',code:"console.log('Halo dari Node.js di Termux!');\nsetInterval(()=>console.log('tick',new Date().toLocaleTimeString()),5000);\n"},
  python:{startup:'python main.py',file:'main.py',code:"import time\nprint('Halo dari Python di Termux!')\nwhile True:\n    print('tick', time.strftime('%H:%M:%S'))\n    time.sleep(5)\n"}};
 
 TPL.custom={startup:'echo "Set a startup command in the Startup tab"',file:null,code:''};
@@ -110,8 +113,8 @@ async function runInstall(s,v,eula){const rt=R(s.id);rt.installing=true;let ok=f
   rt.installing=false;return ok}
 function createServer(b){
   const id=crypto.randomBytes(4).toString('hex'),type=(TPL[b.type]||mc.EGGS[b.type])?b.type:'node',t=TPL[type]||TPL.custom;if(mc.EGGS[type]&&!b.version)throw new Error('Select a Minecraft version');
-  const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),diskLimit:diskVal(b.diskLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[],users:cleanUsers(b.users)};
-  fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);servers.push(s);s.eula=!!b.eula;let installed=null;if(mc.EGGS[type]){s.mcver=b.version;installed=runInstall(s,b.version,s.eula)}save();return{server:s,installed}}
+  const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||(type==='node'?'npm install':t.startup),...(type==='node'&&!b.startup?{then:'npm start',thenStart:true}:{}),limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),diskLimit:diskVal(b.diskLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[],users:cleanUsers(b.users)};
+  fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);for(const[n,c]of Object.entries(t.extra||{}))fs.writeFileSync(path.join(dir(id),n),c);servers.push(s);s.eula=!!b.eula;let installed=null;if(mc.EGGS[type]){s.mcver=b.version;installed=runInstall(s,b.version,s.eula)}save();return{server:s,installed}}
 async function mkBackup(id){const bd=path.join(SV,id,'backups');fs.mkdirSync(bd,{recursive:true});const n='backup-'+new Date().toISOString().replace(/[:T]/g,'-').slice(0,19)+'.tar.gz';await tar(['-czf',path.join(bd,n),'-C',dir(id),'.']);fs.readdirSync(bd).filter(f=>f.endsWith('.tar.gz')).sort().slice(0,-10).forEach(f=>fs.rmSync(path.join(bd,f)));return n}
 const fld=(f,v,min)=>f.split(',').some(p=>{let[r,st]=p.split('/');st=+st||1;let a,z;if(r==='*'){a=min;z=1e9}else if(r.includes('-')){[a,z]=r.split('-').map(Number)}else{a=+r;z=st>1?1e9:a}return v>=a&&v<=z&&(v-a)%st===0});
 const cronOK=(c,d)=>{const f=c.trim().split(/\s+/);return f.length===5&&fld(f[0],d.getMinutes(),0)&&fld(f[1],d.getHours(),0)&&fld(f[2],d.getDate(),1)&&fld(f[3],d.getMonth()+1,1)&&fld(f[4],d.getDay(),0)};
@@ -120,6 +123,11 @@ async function task(s,t){const rt=R(s.id);t.last=Date.now();
     else if(t.action==='command'){if(rt.proc){push(s.id,'> '+t.payload+'\n');rt.proc.stdin.write(t.payload+'\n')}}else if(t.action==='backup')await mkBackup(s.id);
     push(s.id,'\x1b[36m[panel] schedule "'+t.name+'" ran ('+t.action+')\x1b[0m\n')}catch(e){push(s.id,'[panel] schedule "'+t.name+'" failed: '+e.message+'\n')}save()}
 let lastMin=-1;setInterval(()=>{const d=new Date(),m=Math.floor(d/60000);if(m===lastMin)return;lastMin=m;for(const s of servers)for(const t of s.schedules||[])if(t.enabled&&cronOK(t.cron,d))task(s,t)},15000);
+// Import from the phone's shared storage (admins only), for when the browser cannot upload a file
+const PHONE=process.env.PHONE_ROOT||'/sdcard';
+const phoneSafe=p=>{let root;try{root=fs.realpathSync(PHONE)}catch{throw new Error('Phone storage not available. In Termux run: termux-setup-storage')}
+  const t=path.resolve(root,'.'+path.sep+(p||''));if(t!==root&&!t.startsWith(root+path.sep))throw new Error('Invalid path');
+  let r;try{r=fs.realpathSync(t)}catch{throw new Error('Not found: '+(p||'/'))}if(r!==root&&!r.startsWith(root+path.sep))throw new Error('Invalid path');return r};
 const safe=(id,p)=>{const base=dir(id),t=path.resolve(base,'.'+path.sep+(p||''));if(t!==base&&!t.startsWith(base+path.sep))throw new Error('Invalid path');return t};
 const cookie=r=>(r.headers.cookie||'').split(/;\s*/).map(x=>x.split('=')).find(x=>x[0]==='sid');
 const auth=r=>{const c=cookie(r);if(!c)return null;const e=sess[sh(c[1])];if(!e||e.exp<Date.now())return null;return users.find(u=>u.id===e.uid)||null};
@@ -133,13 +141,13 @@ const memInfo=()=>{const total=os.totalmem();let avail=os.freemem();try{const m=
 const diskInfo=()=>{try{const f=fs.statfsSync(ROOT),total=f.blocks*f.bsize;return{used:Math.max(0,total-f.bfree*f.bsize),total}}catch{return{used:0,total:0}}};
 const nodeInfo=()=>({device:devName(),mem:memInfo(),storage:diskInfo(),arch:archName(),cores:NCPU});
 
-http.createServer(async(req,res)=>{
+const httpServer=http.createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://x'),parts=u.pathname.split('/').filter(Boolean),q=u.searchParams;
   if(!parts.length)return send(res,200,fs.readFileSync(path.join(__dirname,'public','index.html')),'text/html; charset=utf-8');
   if(parts[0]!=='api')return send(res,404,'not found','text/plain');
   if(req.method==='PUT'&&parts[1]==='servers'&&parts[3]==='file'){if(!auth(req))return send(res,401,'unauthorized','text/plain');
-    const s=find(parts[2]),pu=auth(req);if(!s||!canSee(pu,s))return send(res,404,'Server not found','text/plain');const p=safe(s.id,q.get('path'));try{await room(s,+req.headers['content-length']||0)}catch(e){req.resume();return send(res,400,e.message,'text/plain')}fs.mkdirSync(path.dirname(p),{recursive:true});
+    const s=find(parts[2]),pu=auth(req);if(!s||!canSee(pu,s))return send(res,404,'Server not found','text/plain');const p=safe(s.id,q.get('path'));try{await room(s,+req.headers['content-length']||0)}catch(e){req.on('end',()=>send(res,400,e.message,'text/plain'));req.resume();return}fs.mkdirSync(path.dirname(p),{recursive:true});
     const w=fs.createWriteStream(p);req.pipe(w);w.on('finish',()=>send(res,200,{ok:1}));w.on('error',e=>send(res,400,e.message,'text/plain'));return;}
   const chunks=[];await new Promise(r=>{req.on('data',d=>chunks.push(d));req.on('end',r)});
   const raw=Buffer.concat(chunks);let b={};if((req.headers['content-type']||'').includes('json')&&raw.length)b=JSON.parse(raw);
@@ -167,6 +175,9 @@ http.createServer(async(req,res)=>{
       saveUsers();return send(res,200,list());}
     return send(res,404,'not found','text/plain');}
   if(parts[1]==='node'){if(!isAdmin)return deny(res);return send(res,200,nodeInfo())}
+  if(parts[1]==='phone'){if(!isAdmin)return deny(res);const d=phoneSafe(q.get('path')||'Download');
+    const items=fs.readdirSync(d,{withFileTypes:true}).filter(e=>!e.name.startsWith('.')).map(e=>{let st={};try{st=fs.statSync(path.join(d,e.name))}catch{}return{name:e.name,dir:!!st.isDirectory&&st.isDirectory(),size:st.size||0}}).sort((a,b)=>b.dir-a.dir||a.name.localeCompare(b.name));
+    return send(res,200,{path:path.relative(fs.realpathSync(PHONE),d),items})}
   if(parts[1]==='bot'){if(!isAdmin)return deny(res);
     if(!bot)throw new Error('Bot module is not available');
     if(req.method==='POST'){if(b.action==='start')await bot.start();else if(b.action==='stop')bot.stop();else if(b.action==='save')await bot.save(b);else throw new Error('Unknown action')}
@@ -180,15 +191,19 @@ http.createServer(async(req,res)=>{
   const s=find(parts[2]);if(!s||!canSee(me,s))return send(res,404,'Server not found','text/plain');const id=s.id,act=parts[3];
   if(!act){
     if(req.method==='DELETE'){await stop(s,'SIGKILL');servers=servers.filter(x=>x!==s);save();fs.rmSync(path.join(SV,id),{recursive:true,force:true});delete RT[id];return send(res,200,{ok:1});}
-    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cpuLimit!=null)s.cpuLimit=cpuVal(b.cpuLimit);if(b.diskLimit!=null&&isAdmin)s.diskLimit=diskVal(b.diskLimit);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.users!=null){if(!isAdmin)return deny(res);s.users=cleanUsers(b.users)}if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
+    if(req.method==='PATCH'){if(b.name)s.name=String(b.name).slice(0,40);if(b.startup!=null)s.startup=b.startup;if(b.then!=null)s.then=String(b.then).slice(0,300).trim()||null;if(b.thenStart!=null)s.thenStart=!!b.thenStart;if(b.limit!=null)s.limit=memVal(b.limit);if(b.cpuLimit!=null)s.cpuLimit=cpuVal(b.cpuLimit);if(b.diskLimit!=null&&isAdmin)s.diskLimit=diskVal(b.diskLimit);if(b.auto!=null)s.auto=!!b.auto;if(b.desc!=null)s.desc=String(b.desc).slice(0,120);if(b.users!=null){if(!isAdmin)return deny(res);s.users=cleanUsers(b.users)}if(b.env&&typeof b.env==='object')s.env=Object.fromEntries(Object.entries(b.env).filter(([k])=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)).map(([k,v])=>[k,String(v)]));save();}
     return send(res,200,sinfo(s));}
   if(['unarchive','copy','compress','addons','mcversion'].includes(act)&&req.method!=='GET')await room(s);
   if(act==='command'&&!R(id).proc)await room(s);
   if(act==='power'&&(b.action==='start'||b.action==='restart'))await room(s);
+  if(act==='import'){if(!isAdmin)return deny(res);const list=Array.isArray(b.paths)?b.paths.slice(0,200):[];if(!list.length)throw new Error('Nothing selected');
+    const srcs=list.map(phoneSafe);let total=0;for(const x of srcs)total+=(parseInt((await ex('du',['-sk',x])).out)||0)*1024;await room(s,total);
+    for(const x of srcs){const to=safe(id,path.join(b.to||'',path.basename(x)));fs.mkdirSync(path.dirname(to),{recursive:true});fs.cpSync(x,to,{recursive:true})}
+    return send(res,200,{ok:1,count:srcs.length})}
   if(act==='eula'){fs.writeFileSync(path.join(dir(id),'eula.txt'),'eula=true\n');s.eula=true;save();return send(res,200,{ok:1});}
   if(act==='addons'){const t=q.get('type');if(req.method==='GET')return send(res,200,await mc.search(s,t,q.get('q')));return send(res,200,{message:await mc.addon(s,t,b.project,dir(id))});}
   if(act==='mcversion'){if(!mc.EGGS[s.type])throw new Error('Not a Minecraft server');if(R(id).proc||R(id).installing)throw new Error('Stop the server first');runInstall(s,b.version,s.eula);return send(res,200,{ok:1});}
-  if(act==='reinstall'){await stop(s,'SIGKILL');if(mc.EGGS[s.type]){fs.rmSync(dir(id),{recursive:true,force:true});fs.mkdirSync(dir(id),{recursive:true});runInstall(s,s.mcver,s.eula);return send(res,200,{ok:1});}const t=TPL[s.type]||TPL.custom;fs.rmSync(dir(id),{recursive:true,force:true});fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);return send(res,200,{ok:1});}
+  if(act==='reinstall'){await stop(s,'SIGKILL');if(mc.EGGS[s.type]){fs.rmSync(dir(id),{recursive:true,force:true});fs.mkdirSync(dir(id),{recursive:true});runInstall(s,s.mcver,s.eula);return send(res,200,{ok:1});}const t=TPL[s.type]||TPL.custom;fs.rmSync(dir(id),{recursive:true,force:true});fs.mkdirSync(dir(id),{recursive:true});if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);for(const[n,c]of Object.entries(t.extra||{}))fs.writeFileSync(path.join(dir(id),n),c);return send(res,200,{ok:1});}
   if(act==='schedules'){if(req.method==='PUT'){s.schedules=(b.list||[]).slice(0,20).map(x=>({id:String(x.id||crypto.randomBytes(3).toString('hex')),name:String(x.name||'Schedule').slice(0,40),cron:String(x.cron||'* * * * *').slice(0,40),action:['start','restart','stop','kill','command','backup'].includes(x.action)?x.action:'restart',payload:String(x.payload||'').slice(0,200),enabled:x.enabled!==false,last:+x.last||0}));save();return send(res,200,s.schedules)}
     if(req.method==='POST'){const t=(s.schedules||[]).find(x=>x.id===q.get('run'));if(!t)throw new Error('Schedule not found');await task(s,t);return send(res,200,{ok:1})}
     return send(res,200,s.schedules||[]);}
@@ -241,4 +256,8 @@ http.createServer(async(req,res)=>{
  }catch(e){try{send(res,400,e.message,'text/plain')}catch{}}
 }).listen(PORT,'0.0.0.0',()=>{console.log('\nLocal Servers running at http://localhost:'+PORT+(newAdminPw?'\nFirst login -> username: admin   password: '+newAdminPw+'\n':'\n'));servers.filter(s=>s.auto).forEach(s=>run(s,s.startup));
   bot=startBot({createAccount,checkUsername,createServer,users:()=>users,servers:()=>servers,status:id=>R(id).proc?'running':R(id).installing?'installing':'offline',eggs:mc.EGGS,types:()=>[...Object.keys(TPL).filter(t=>t!=='custom'),...Object.keys(mc.EGGS)],versions:mc.versions,url:()=>'http://'+ip()+':'+PORT},ROOT);});
+// big uploads on a slow connection must not be cut after 5 minutes (Node's default request timeout)
+httpServer.requestTimeout=0;httpServer.timeout=0;
+// a stray error should be logged, not take the whole panel (and every server) down
+process.on('uncaughtException',e=>console.log('[panel] '+(e&&e.stack||e)));process.on('unhandledRejection',e=>console.log('[panel] '+(e&&e.stack||e)));
 for(const sg of['SIGINT','SIGTERM'])process.on(sg,()=>{for(const id in RT)if(RT[id].proc)kill(RT[id].proc,'SIGTERM');setTimeout(()=>process.exit(),500)});

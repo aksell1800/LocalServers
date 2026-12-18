@@ -1,6 +1,6 @@
 {
   "name": "localservers",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "LocalServers - Panel Termux: a web panel to run Node.js, Python and Minecraft servers on Android",
   "main": "server.js",
   "scripts": {
