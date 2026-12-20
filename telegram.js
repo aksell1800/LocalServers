@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os'),{execFileSync}=require('child_process');
 const PER=8;
 // typed limits: [label, unit, minimum, maximum for non-owners]
-const LIMITS={limit:['RAM','MB',128,4096],cpuLimit:['CPU','%',10,400],diskLimit:['Disk','MB',100,10240]};
+const LIMITS={limit:['RAM','MiB',128,4096],cpuLimit:['CPU','%',10,400],diskLimit:['Disk','MiB',100,10240]};
 const btn=(text,callback_data)=>({text,callback_data});
 const rows=(l,n=2)=>l.reduce((r,x,i)=>(i%n?r[r.length-1].push(x):r.push([x]),r),[]);
 
@@ -82,7 +82,7 @@ module.exports=function startBot(panel,root){
     const back=list=>[[btn('↩️ Back',list+':0'),menuBtn]];
     if(a==='sv'){const x=myServers(id).find(x=>x.id===val);if(!x)return view(chat,id,'sl',0);
       const names=panel.users().filter(u=>(x.users||[]).includes(u.id)).map(u=>u.username);
-      return send(chat,`🖥 ${x.name}\nStatus: ${ICON[panel.status(x.id)]} ${panel.status(x.id)}\nEgg: ${x.type}${x.mcver?' '+x.mcver:''}\nRAM: ${x.limit?x.limit+' MB':'Unlimited'}\nCPU: ${x.cpuLimit?x.cpuLimit+'%':'Unlimited'}\nDisk: ${x.diskLimit?x.diskLimit+' MB':'Unlimited'}\nUser: ${Array.isArray(x.users)?names.join(', ')||'-':'All members'}`,back('sl'))}
+      return send(chat,`🖥 ${x.name}\nStatus: ${ICON[panel.status(x.id)]} ${panel.status(x.id)}\nEgg: ${x.type}${x.mcver?' '+x.mcver:''}\nRAM: ${x.limit?x.limit+' MiB':'Unlimited'}\nCPU: ${x.cpuLimit?x.cpuLimit+'%':'Unlimited'}\nDisk: ${x.diskLimit?x.diskLimit+' MiB':'Unlimited'}\nUser: ${Array.isArray(x.users)?names.join(', ')||'-':'All members'}`,back('sl'))}
     const u=myUsers(id).find(u=>u.id===val);if(!u)return view(chat,id,'ul',0);
     const sv=panel.servers().filter(x=>u.role==='admin'||!Array.isArray(x.users)||x.users.includes(u.id)).map(x=>x.name);
     return send(chat,`👤 ${u.username}\nRole: ${u.role}\nServer: ${sv.join(', ')||'-'}`,back('ul'))}
@@ -97,7 +97,7 @@ module.exports=function startBot(panel,root){
     kb.push([k('🧠 RAM','l:limit')],[k('⚙️ CPU','l:cpuLimit')],[k('💾 Disk','l:diskLimit')],[k('👤 User','user')],[k('✅ Create Server','go')],[k('❌ Cancel','no')]);
     return send(chat,`Server Configuration\n\nName: ${s.name||'-'}\nEgg: ${s.type||'-'}\n`+
       (isMC(s.type)?`Version: ${s.version||'-'}\nEULA: ${s.eula?'Accepted':'Not accepted'} (aka.ms/MinecraftEULA)\n`:'')+
-      `RAM: ${s.limit?s.limit+' MB':'Unlimited'}\nCPU: ${s.cpuLimit?s.cpuLimit+'%':'Unlimited'}\nDisk: ${s.diskLimit?s.diskLimit+' MB':'Unlimited'}\nUser: ${u?u.username:'-'}`,kb)}
+      `RAM: ${s.limit?s.limit+' MiB':'Unlimited'}\nCPU: ${s.cpuLimit?s.cpuLimit+'%':'Unlimited'}\nDisk: ${s.diskLimit?s.diskLimit+' MiB':'Unlimited'}\nUser: ${u?u.username:'-'}`,kb)}
 
   function versionPage(chat,id,page){
     const s=S[id],max=Math.max(0,Math.ceil(s.versions.length/PER)-1);page=Math.min(Math.max(0,page),max);
