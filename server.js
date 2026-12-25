@@ -162,6 +162,10 @@ const primaryPort=s=>((s.ports||[]).find(p=>p.primary)||(s.ports||[])[0]||{}).po
 const usedPorts=()=>new Set(servers.flatMap(x=>(x.ports||[]).map(p=>p.port)));
 const eggPort=t=>mc.EGGS[t]?(t==='bedrock'?19132:25565):(TPL[t]&&TPL[t].port)||3000;
 function freePort(type,taken=usedPorts()){let p=eggPort(type);while(taken.has(p)&&p<65535)p++;return p}
+// a port typed in Create Server: 4 to 6 digits typed, and it must be a real port (1024 to 65535) that nothing else on this node uses
+function pickPort(type,want){if(want===undefined||want===null||String(want).trim()==='')return freePort(type);const t=String(want).trim(),n=Number(t);
+  if(!/^\d{4,6}$/.test(t)||n<1024||n>65535)throw new Error('Port must have 4 to 6 digits and be between 1024 and 65535');
+  if(n===PORT)throw new Error('Port '+n+' is used by the panel itself');if(usedPorts().has(n))throw new Error('Port '+n+' is already used by another server on this node');return n}
 const portEnv=s=>({SERVER_PORT:String(primaryPort(s)||''),SERVER_IP:'0.0.0.0'});
 function applyPort(s){if(!mc.EGGS[s.type]||s.type==='bedrock')return;const f=path.join(dir(s.id),'server.properties'),p=primaryPort(s);if(!p)return;let t='';try{t=fs.readFileSync(f,'utf8')}catch{}
   t=/^server-port=.*$/m.test(t)?t.replace(/^server-port=.*$/m,'server-port='+p):'server-port='+p+'\n'+t;try{fs.writeFileSync(f,t)}catch{}}
@@ -183,7 +187,7 @@ function adopt(b){if(NODE_MODE&&b.eggDef&&/^x_[a-z0-9-]{1,30}$/.test(b.type||'')
 function createServer(b){
   if(NODE_MODE&&b.eggDef&&/^x_[a-z0-9-]{1,30}$/.test(b.type||'')&&!TPL[b.type]){const d=cleanEgg(b.eggDef);customEggs[b.type]=d;saveEggs();regEgg(b.type,d)}
   const id=NODE_MODE&&/^[0-9a-f]{8}$/.test(b.id||'')&&!find(b.id)?b.id:crypto.randomBytes(4).toString('hex'),type=(TPL[b.type]||mc.EGGS[b.type])?b.type:'node',t=TPL[type]||TPL.custom;if(mc.EGGS[type]&&!b.version)throw new Error('Select a Minecraft version');
-  const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,...(!b.startup&&t.then?{then:t.then,thenStart:true}:{}),limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),diskLimit:diskVal(b.diskLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[],users:cleanUsers(b.users),ports:[{port:freePort(type),notes:'',primary:true}],autoRestart:true,restartMax:5};const vars=cleanVars(type,b.vars);if(Object.keys(vars).length)s.vars=vars;
+  const s={id,name:(b.name||'Server').slice(0,40),type,startup:b.startup||t.startup,...(!b.startup&&t.then?{then:t.then,thenStart:true}:{}),limit:memVal(b.limit),cpuLimit:cpuVal(b.cpuLimit),diskLimit:diskVal(b.diskLimit),desc:String(b.desc||'').slice(0,120),env:{},schedules:[],users:cleanUsers(b.users),ports:[{port:pickPort(type,b.port),notes:'',primary:true}],autoRestart:true,restartMax:5};const vars=cleanVars(type,b.vars);if(Object.keys(vars).length)s.vars=vars;
   fs.mkdirSync(dir(id),{recursive:true});if(!vars.GIT_REPO){if(t.file)fs.writeFileSync(path.join(dir(id),t.file),t.code);for(const[n,c]of Object.entries(t.extra||{}))fs.writeFileSync(path.join(dir(id),n),c)}applyPort(s);servers.push(s);s.eula=!!b.eula;let installed=null;if(mc.EGGS[type]){s.mcver=b.version;installed=runInstall(s,b.version,s.eula)}save();return{server:s,installed}}
 // ---- copy backups to S3-compatible storage (AWS, Cloudflare R2, MinIO, Backblaze) or a WebDAV server ----
 const BKD_F=path.join(ROOT,'backup-dest.json');let bkd={enabled:false},bkdVer=1;try{bkd=JSON.parse(fs.readFileSync(BKD_F))}catch{}
