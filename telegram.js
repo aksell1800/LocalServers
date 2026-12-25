@@ -196,6 +196,7 @@ module.exports=function startBot(panel,root){
     }
   }
   const control={
+    async notify(text){if(run>0&&/^\d+$/.test(owner))await post(owner,text)},
     info:()=>({running:run>0,bot:botName,owner,tokenSet:!!token,tokenHint:token?'••••'+token.slice(-4):'',allowed:cfg.allowed.length,error:lastError}),
     async start(){
       if(!token)throw new Error('Set a bot token first');

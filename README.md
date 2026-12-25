@@ -1,4 +1,78 @@
-# LocalServers
+<div align="center">
+
+<h1>LocalServers</h1>
+
+<p><b>Turn an old phone or a VPS into your own hosting panel for bots, Minecraft and game servers.</b><br>
+Lightweight. No database. No <code>npm install</code>.</p>
+
+<p>
+<img src="https://img.shields.io/badge/version-v2.0.0-4f8cff?style=for-the-badge" alt="version">
+<img src="https://img.shields.io/badge/Termux-Android%207%2B-10b981?style=for-the-badge" alt="Termux">
+<img src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-VPS-e95420?style=for-the-badge" alt="Ubuntu and Debian">
+<img src="https://img.shields.io/badge/Node.js-%E2%89%A518.15-3c873a?style=for-the-badge" alt="Node.js">
+<img src="https://img.shields.io/badge/dependencies-0-8b5cf6?style=for-the-badge" alt="no dependencies">
+</p>
+
+<p>
+<a href="#install-in-one-command"><img src="https://img.shields.io/badge/INSTALL-ONE%20COMMAND-10b981?style=for-the-badge&logo=gnubash&logoColor=white" alt="Install in one command"></a>
+<a href="https://github.com/aksell1800/LocalServers-Node"><img src="https://img.shields.io/badge/NODE%20DAEMON-LocalServers--Node-4f8cff?style=for-the-badge" alt="Node daemon"></a>
+<a href="https://github.com/aksell1800/LocalServers-WhatsApp"><img src="https://img.shields.io/badge/WHATSAPP%20BOT-LocalServers--WhatsApp-25d366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp bot"></a>
+<a href="https://github.com/aksell1800/LocalServers/releases"><img src="https://img.shields.io/badge/ALL%20RELEASES-GITHUB-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Releases"></a>
+</p>
+
+</div>
+
+---
+
+## Install in one command
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/aksell1800/LocalServers/main/install.sh | sh
+```
+
+Works on **Termux** (Android) and **Debian / Ubuntu** (VPS). It installs the packages and Node.js, downloads LocalServers, installs the `server` command and starts the panel. The first admin login is printed at the end. Run the same command again to update.
+
+- **Termux:** install it from [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app/releases) (the Google Play version is outdated).
+- **VPS:** open the port in the firewall (`sudo ufw allow 3000/tcp`, and in your provider's panel too). Minecraft needs Java (`sudo apt install -y openjdk-21-jre-headless openjdk-17-jre-headless`). Steam eggs need 32-bit libraries (`sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install -y lib32gcc-s1 lib32stdc++6`).
+
+<details>
+<summary><b>Manual install, systemd service and other options</b></summary>
+
+```bash
+git clone https://github.com/aksell1800/LocalServers.git
+cd LocalServers
+sh install-command.sh   # installs the `server` command
+server start
+```
+
+Run it as a service on a VPS, so it starts on boot:
+
+```ini
+# /etc/systemd/system/localservers.service
+[Unit]
+Description=LocalServers
+After=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/LocalServers
+ExecStart=/usr/bin/node server.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now localservers
+sudo journalctl -u localservers -n 20   # shows the first admin password
+```
+
+Termux alternatives: `termux-wake-lock` and `tmux` keep the panel alive, and `sh boot-setup.sh` starts it when the phone boots (needs Termux:Boot).
+
+</details>
+
+---
 
 ## Dashboard Preview
 
@@ -45,8 +119,23 @@ No database, no `npm install`, no external dependencies — just Node.js.
 - **Dark / light mode** — a real toggle switch in the top bar; your choice is remembered
 - **Node page** — device name, memory usage, storage usage and CPU architecture (ARM 64/32 Bit) at a glance
 - **File manager** — edit, upload, download, rename, move, copy, compress and extract (`zip`, `rar`, `tar`, `gz`, `xz`)
+- **Import from phone** — admins can copy files and folders straight from the phone's storage (default `/sdcard/Download`) into a server, which works even when the browser cannot upload a file. Run `termux-setup-storage` once first
 - **Backups** (`.tar.gz`, last 10 kept) and **Schedules** (cron: start / stop / restart / command / backup)
 - **Startup command** and **environment variables** editor
+- **Sub-users with permissions** — give a member access to one server with fine-grained permissions (console, files, backups, startup, schedules, databases, network, settings, activity)
+- **Network allocations** — a primary port plus extra ports per server, unique per node, passed to your process as `SERVER_PORT`
+- **Databases** — MySQL / MariaDB databases per server on a database host you add in *Admin → Databases*
+- **Activity log** — who did what on each server
+- **Startup variables** — main file, extra packages and Git repository / branch per server (`$MAIN_FILE`, `$NPM_PACKAGES`, `$GIT_REPO`, `$GIT_BRANCH`)
+- **More eggs** — Rust, Source Engine (Counter-Strike 2, Garry's Mod, Team Fortress 2, Left 4 Dead 2, Counter-Strike: Source, custom) and Voice Servers (TeamSpeak 3, Mumble). The SteamCMD and TeamSpeak eggs need an x86_64 machine, so use them on a VPS node, not on an ARM phone
+- **Languages** — English, Indonesian, Vietnamese and Chinese (*Account → Appearance → Language*)
+- **Auto-restart on crash** with a limit, plus **notifications** (Telegram and webhook) for crashes, limits and node status
+- **Statistics** — CPU, memory and disk history (24 h) per server, and a searchable, downloadable console log
+- **Two-factor login (TOTP)**, **API keys** and **WebDAV** access to server files
+- **HTTPS** built in (`server tls`, or your own certificate)
+- **Move and clone** servers between nodes, **custom eggs** from JSON, **backups to S3 / WebDAV**, and **self-update**
+- **Multiple nodes** — run servers on other phones or VPSes with the [LocalServers-Node](https://github.com/aksell1800/LocalServers-Node) daemon. Add a node with its connect code, give it a RAM and storage quota (MiB), and pick the node when you create a server
+- **Startup automation** — new Node.js servers first run `npm install`, then switch to `npm start` by themselves (and start right away). You can set any "then" command per server in the Startup tab
 - **Minecraft eggs:** Vanilla, Paper, Purpur, Spigot (BuildTools), Fabric, Bedrock (PowerNukkitX)
   - Pick any version; the server jar is downloaded automatically
   - The correct Java version is installed automatically (without touching your system Java)
@@ -65,59 +154,15 @@ No database, no `npm install`, no external dependencies — just Node.js.
 
 ---
 
-## Installation (with Git)
-
-### 1. Update Termux and install the required packages
-
-```bash
-pkg update && pkg upgrade -y
-pkg install git nodejs python unzip unrar xz-utils tar -y
-```
-
-> Java is **not** required up front. It is installed automatically the first time you create a Minecraft server.
-
-### 2. Clone the repository
-
-```bash
-git clone https://github.com/aksell1800/LocalServers.git
-cd LocalServers
-```
-
-### 3. Start the panel
-
-```bash
-node server.js
-```
-
-On the very first run the terminal prints the address and the first **admin login**:
-
-```
-Local Servers running at http://localhost:3000
-First login -> username: admin   password: a1b2c3d4
-```
-
-### 4. Open the panel
-
-Open a browser on your phone and go to:
-
-```
-http://localhost:3000
-```
-
-To open it from another device on the same Wi-Fi, use the phone's IP address instead, for example `http://192.168.1.20:3000`.
-Accounts are stored (passwords hashed) in `data/users.json`.
-
----
-
 ## Updating
 
+Any of these work:
+
 ```bash
-cd LocalServers
-git pull
-node server.js
+server update          # downloads the latest version and restarts
 ```
 
-Your servers and settings live in the `data/` folder, which is ignored by Git, so updates never overwrite them.
+or open **Admin → Updates** in the panel and press *Update now*, or run the install command again. Your servers and settings live in the `data/` folder, which is ignored by Git, so updates never overwrite them.
 
 ---
 
@@ -136,11 +181,7 @@ Detach with `Ctrl+B` then `D`. Re-attach later with `tmux attach -t panel`.
 
 ## Terminal command: `server`
 
-Run the panel with short commands from anywhere in Termux. Install it once from the project folder:
-
-```bash
-sh install-command.sh
-```
+Run the panel with short commands from anywhere. The install command sets it up for you (or run `sh install-command.sh` in the project folder).
 
 | Command | What it does |
 |---|---|
@@ -149,6 +190,10 @@ sh install-command.sh
 | `server restart` | Stop, then start. |
 | `server status` | Shows whether the panel is running, with the links and the password. |
 | `server log` | Shows the last log lines (`server log -f` follows them live). |
+| `server update` | Downloads the latest version and restarts. |
+| `server tls [domain]` | Turns on HTTPS with a self-signed certificate. |
+| `server 2fa-off <user>` | Turns off two-factor for a user who lost the device. |
+| `server bot <TOKEN> <OWNER_ID>` | Sets up the Telegram bot (or use *Admin → Telegram Bot*). |
 
 The admin password shown is the one generated on the first start. It is kept in `data/admin-password.txt` (readable only by you, never pushed to Git) and is removed automatically as soon as you change the admin password, after which the banner says `(the password you set)`.
 
@@ -191,6 +236,50 @@ Upgrading from an older version: your old panel password automatically becomes t
 
 ---
 
+## Security: two-factor, API keys, WebDAV and HTTPS
+
+- **Two-factor login:** *Account → Two-factor authentication → Set up*. Add the key to an authenticator app, confirm with a code, and save the recovery codes. Locked out? Run `server 2fa-off <username>` on the device.
+- **API keys:** *Account → API keys*. Send `Authorization: Bearer lsk_…` to any `/api/...` route. A key can be read-only.
+- **WebDAV:** your server files are available at `https://your-panel/dav/<server id>/`. Map it as a network drive (Windows, macOS, Linux), or use Solid Explorer, WinSCP, Cyberduck or rclone. Sign in with your username and password, or with an API key as the password (required when two-factor is on). It follows the same permissions as the web file manager and works for servers on the main node.
+- **HTTPS:** run `server tls your.domain` for a self-signed certificate, or put your own `cert.pem` and `key.pem` in `data/tls/` (for example from Let's Encrypt), then `server restart`. A reverse proxy such as Caddy or a Cloudflare Tunnel works too.
+
+---
+
+## Auto-restart, statistics and notifications
+
+- *Server → Startup → Restart automatically if it crashes* restarts a crashed server after 3 seconds, and gives up after the chosen number of crashes in 10 minutes.
+- *Server → Statistics* shows CPU, memory and disk for the last 1 h, 6 h or 24 h. The Console tab has a search box and a *Download log* button.
+- *Admin → Notifications* sends a message to the Telegram admin and/or a webhook URL (the JSON has `content` and `text` fields, so Discord and Slack webhooks work) when a server crashes, auto-restart gives up, a limit stops a server, or a node goes offline or passes 90% of its quota.
+
+---
+
+## Custom eggs
+
+*Admin → Eggs* imports an egg from JSON, and it shows up in **Create Server** under *Custom*. Example:
+
+```json
+{
+  "name": "My Game",
+  "group": "Custom",
+  "startup": "echo Installing; touch installed.flag",
+  "then": "./start.sh -port $SERVER_PORT -name \"$SERVER_NAME\"",
+  "port": 7777,
+  "arch": "x64",
+  "vars": [{ "key": "SERVER_NAME", "name": "Server name", "desc": "Shown to players.", "def": "My Server" }],
+  "files": { "start.sh": "#!/bin/sh\nsleep 3600\n" }
+}
+```
+
+`startup` runs first. When it succeeds the server switches to `then` (and starts it). `vars` become environment variables and appear in the Startup tab. `files` are created in the new server. Use `"arch": "x64"` if it needs an x86_64 machine.
+
+---
+
+## Backups to remote storage
+
+*Admin → Backup storage* copies every new backup to **S3-compatible storage** (AWS S3, Cloudflare R2, MinIO, Backblaze B2) or a **WebDAV** server (Nextcloud and others). It applies to the main node and every connected node. Backups also stay on the device.
+
+---
+
 ## Telegram bot (optional)
 
 Create accounts and servers from Telegram.
@@ -204,6 +293,18 @@ Commands: `/start`, `/cancel`, `/id`, and for the owner `/allow <ID>` and `/disa
 The owner can assign a server to any account. Allowed users can only assign servers to accounts they created, and must set RAM, CPU and disk limits (max 4096 MB, 400%, 10240 MB). Accounts made by the bot are always **Member**.
 
 **Security:** a member can change the startup command of their server in the web panel, which runs commands on your phone. Only `/allow` people you fully trust.
+
+---
+
+## Nodes (run servers on other devices)
+
+Install [LocalServers-Node](https://github.com/aksell1800/LocalServers-Node) on another phone, VPS or Linux machine. It prints a **connect code**.
+
+1. Open **Admin → Node → Add node**, paste the code, and set the node's **RAM** and **Storage** quota in MiB (0 = unlimited).
+2. In **Create Server**, choose the node. The server's RAM and disk limits count against that quota, and the server runs and stores its files on that node.
+3. Console, files, backups, schedules and the rest work as usual, through the main panel.
+
+The panel must be able to reach the node (same network, Tailscale, or a public IP). The connect code holds the node's secret, so keep it private. Servers cannot be moved between nodes, and the Telegram and WhatsApp bots create servers on the main node.
 
 ---
 
@@ -254,6 +355,10 @@ The device name is your Termux username by default. Set `DEVICE_NAME` to show a 
 ```
 LocalServers/
 ├── server.js          # Panel backend (HTTP API, accounts & roles, process manager, monitoring, CPU/RAM limits)
+├── eggs.js            # Rust, Source Engine, voice server and Node/Python eggs with their variables
+├── install.sh         # One-command installer (Termux, Debian, Ubuntu)
+├── install-command.sh # Installs the `server` command
+├── bin/server         # The `server` command
 ├── mc.js              # Minecraft helpers (versions, installers, Java, Modrinth add-ons)
 ├── public/
 │   └── index.html     # Web interface (single file)
@@ -295,3 +400,7 @@ LocalServers/
 
 
 The WhatsApp bot lives in its own repository: [LocalServers-WhatsApp](https://github.com/aksell1800/LocalServers-WhatsApp).
+
+## License
+
+Add a license of your choice (for example MIT) before publishing.

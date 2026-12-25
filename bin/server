@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/sh
+#!/usr/bin/env sh
 # server - control the Local Servers panel from Termux.  Installed by install-command.sh
 DIR="__DIR__"
 PORT="${PORT:-3000}"
@@ -6,7 +6,8 @@ PIDF="$DIR/data/panel.pid"; LOG="$DIR/panel.log"; PWF="$DIR/data/admin-password.
 G="$(printf '\033[32m')"; R="$(printf '\033[31m')"; Y="$(printf '\033[33m')"; C="$(printf '\033[36m')"; B="$(printf '\033[1m')"; D="$(printf '\033[2m')"; N="$(printf '\033[0m')"
 
 pid_running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; }
-is_up() { curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/api/panel" 2>/dev/null; }
+[ -f "$DIR/data/tls/cert.pem" ] && [ -f "$DIR/data/tls/key.pem" ] && SCHEME=https || SCHEME=http
+is_up() { curl -sk -m 2 -o /dev/null "$SCHEME://127.0.0.1:$PORT/api/panel" 2>/dev/null; }
 find_pid() { if pid_running; then cat "$PIDF"; else pgrep -f "node server.js" | head -1; fi; }
 lan_ip() {
   node -e "try{const o=require('os').networkInterfaces();for(const k in o)for(const a of o[k])if(a.family==='IPv4'&&!a.internal){console.log(a.address);process.exit()}}catch(e){}" 2>/dev/null | head -1
@@ -18,13 +19,23 @@ commands() {
   printf '  %sserver restart%s - Restart the service\n' "$Y" "$N"
   printf '  %sserver status%s  - Show links, password and state\n' "$C" "$N"
   printf '  %sserver log%s     - Show the latest log lines (add -f to follow)\n' "$C" "$N"
+  printf '  %sserver update%s  - Download the latest version and restart\n' "$C" "$N"
+  printf '  %sserver tls%s     - Turn on HTTPS (self-signed, or your own files in data/tls)\n' "$C" "$N"
+  printf '  %sserver 2fa-off%s - Turn off two-factor for a user: server 2fa-off <username>\n' "$C" "$N"
   printf '  %sserver bot%s     - Set up the Telegram bot: server bot <TOKEN> <OWNER_ID>\n' "$C" "$N"
 }
 banner() {
   ip="$(lan_ip)"
-  printf '\n  %sLocal Servers is running%s\n\n' "$G$B" "$N"
-  printf '  Web link       : %shttp://localhost:%s%s\n' "$C" "$PORT" "$N"
-  [ -n "$ip" ] && printf '  Network link   : %shttp://%s:%s%s\n' "$C" "$ip" "$PORT" "$N"
+  ver="$(node -e 'try{console.log(require(process.argv[1]+"/package.json").version)}catch{}' "$DIR" 2>/dev/null)"
+  W="$(printf '%s' "$D")"
+  printf '\n  %s╭────────────────────────────────────────────────╮%s\n' "$G" "$N"
+  printf '  %s│%s            %sL O C A L S E R V E R S%s             %s│%s\n' "$G" "$N" "$B" "$N" "$G" "$N"
+  printf '  %s│%s      %sYour phone or VPS as a hosting panel%s      %s│%s\n' "$G" "$N" "$D" "$N" "$G" "$N"
+  printf '  %s╰────────────────────────────────────────────────╯%s\n' "$G" "$N"
+  printf '   %sversion%s %sv%s%s   %s•%s   %sTermux · Ubuntu · Debian%s   %s•%s   %sNode %s%s\n\n' "$D" "$N" "$C" "${ver:-?}" "$N" "$D" "$N" "$D" "$N" "$D" "$N" "$D" "$(node -v 2>/dev/null)" "$N"
+  printf '  %s●%s %sLocal Servers is running%s\n\n' "$G" "$N" "$G$B" "$N"
+  printf '  Web link       : %s%s://localhost:%s%s\n' "$C" "$SCHEME" "$PORT" "$N"
+  [ -n "$ip" ] && printf '  Network link   : %s%s://%s:%s%s\n' "$C" "$SCHEME" "$ip" "$PORT" "$N"
   printf '  Admin username : admin\n'
   if [ -f "$PWF" ]; then printf '  Password admin : %s%s%s\n' "$Y" "$(cat "$PWF")" "$N"
   else printf '  Password admin : %s(the password you set)%s\n' "$D" "$N"; fi
@@ -32,7 +43,7 @@ banner() {
 }
 start() {
   if pid_running || is_up; then printf '%sThe service is already running.%s\n' "$Y" "$N"; banner; return 0; fi
-  command -v node >/dev/null 2>&1 || { printf '%sNode.js is not installed. Run: pkg install nodejs%s\n' "$R" "$N"; return 1; }
+  command -v node >/dev/null 2>&1 || { printf '%sNode.js is not installed. Install Node.js 18.15 or newer first%s\n' "$R" "$N"; return 1; }
   [ -f "$DIR/server.js" ] || { printf '%sCannot find %s/server.js%s\n' "$R" "$DIR" "$N"; return 1; }
   command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
   mkdir -p "$DIR/data"; cd "$DIR" || return 1
@@ -55,6 +66,13 @@ case "$1" in
   stop) stop ;;
   restart) stop; start ;;
   status) if is_up; then banner; else printf '\n  %sThe service is not running.%s\n\n' "$R" "$N"; commands; printf '\n'; fi ;;
+  update) cd "$DIR" || exit 1
+    if [ ! -d .git ]; then printf 'This copy is not a Git checkout. Run the install command again instead.\n'; exit 1; fi
+    git pull --ff-only && "$0" restart ;;
+  tls) mkdir -p "$DIR/data/tls"; D="${2:-localhost}"
+    if command -v openssl >/dev/null 2>&1; then openssl req -x509 -newkey rsa:2048 -nodes -keyout "$DIR/data/tls/key.pem" -out "$DIR/data/tls/cert.pem" -days 825 -subj "/CN=$D" >/dev/null 2>&1 && chmod 600 "$DIR/data/tls/key.pem" && printf 'Self-signed certificate created for %s. Run: server restart\n(Browsers warn about it. For a trusted certificate put your own cert.pem and key.pem in data/tls.)\n' "$D"; else printf 'openssl is not installed. Put your own cert.pem and key.pem in %s/data/tls\n' "$DIR"; fi ;;
+  2fa-off) if [ -z "$2" ]; then printf 'Usage: server 2fa-off <username>\n'; exit 1; fi
+    node -e 'const fs=require("fs"),f=process.argv[1]+"/data/users.json",n=process.argv[2].toLowerCase();const u=JSON.parse(fs.readFileSync(f));const x=u.find(y=>y.username.toLowerCase()===n);if(!x){console.log("No such user");process.exit(1)}delete x.totp;fs.writeFileSync(f,JSON.stringify(u,null,1));console.log("Two-factor turned off for "+x.username+". Run: server restart")' "$DIR" "$2" ;;
   bot) if [ -z "$2" ] || [ -z "$3" ]; then printf 'Usage: server bot <TOKEN> <OWNER_ID>\n'; exit 1; fi
     mkdir -p "$DIR/data"; (umask 077; node -e 'const fs=require("fs"),[f,token,owner]=process.argv.slice(1);let c={};try{c=JSON.parse(fs.readFileSync(f))}catch{}fs.writeFileSync(f,JSON.stringify({...c,token,owner},null,1),{mode:0o600})' "$DIR/data/telegram.json" "$2" "$3") && printf 'Bot saved. Run: server restart\n' ;;
   log) shift; if [ "$1" = "-f" ]; then tail -f "$LOG"; else tail -n 40 "$LOG"; fi ;;

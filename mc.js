@@ -27,8 +27,12 @@ const javaNeed=v=>+v.split('.')[0]>=26?25:cmp(v,'1.20.5')>=0?21:17;
 const jv=bin=>new Promise(r=>execFile(bin,['-version'],{timeout:20000},(e,so,se)=>{const m=/version "(\d+)/.exec(se+so);r(m?+m[1]:0)}));
 function jarMajor(jar){try{const mf=execFileSync('unzip',['-p',jar,'META-INF/MANIFEST.MF'],{encoding:'utf8',maxBuffer:1<<20}),c=/Main-Class:\s*(\S+)/.exec(mf);if(!c)return 0;
   const b=execFileSync('unzip',['-p',jar,c[1].replace(/\./g,'/')+'.class'],{maxBuffer:1<<24});return b.length>8&&b.readUInt32BE(0)===0xCAFEBABE?b.readUInt16BE(6)-44:0}catch{return 0}}
-async function findJava(n,root){for(const c of[path.join(root,String(n),'bin','java'),path.join(PREFIX,'lib','jvm','java-'+n+'-openjdk','bin','java'),'java']){if(c!=='java'&&!fs.existsSync(c))continue;if(await jv(c)===n)return c}return null}
+const IS_TERMUX=fs.existsSync('/data/data/com.termux');
+// Debian and Ubuntu keep JDKs in /usr/lib/jvm, for example java-21-openjdk-amd64
+const linuxJvms=n=>{try{return fs.readdirSync('/usr/lib/jvm').filter(d=>new RegExp('^(java-'+n+'-|jdk-?'+n+'|temurin-'+n+')').test(d)).map(d=>path.join('/usr/lib/jvm',d,'bin','java'))}catch{return[]}};
+async function findJava(n,root){for(const c of[path.join(root,String(n),'bin','java'),path.join(PREFIX,'lib','jvm','java-'+n+'-openjdk','bin','java'),...linuxJvms(n),'java']){if(c!=='java'&&!fs.existsSync(c))continue;if(await jv(c)===n)return c}return null}
 async function ensureJava(n,{jdkRoot,log,sh}){let j=await findJava(n,jdkRoot);if(j)return j;log('Java '+n+' not found, installing…\n');
+  if(!IS_TERMUX)throw new Error('Java '+n+' is not installed. Install it first: sudo apt install -y openjdk-'+n+'-jre-headless');
   if(!await jv('java')){if(await sh('pkg install -y openjdk-'+n))throw new Error('Could not install Java '+n+' (try: pkg install openjdk-'+n+')')}
   else{const D=path.join(jdkRoot,String(n));if(await sh(`set -e; T=$(mktemp -d); cd "$T"; apt download openjdk-${n}; dpkg-deb -x openjdk-${n}_*.deb x; mkdir -p "${jdkRoot}"; rm -rf "${D}"; mv "x${PREFIX}/lib/jvm/java-${n}-openjdk" "${D}"; cd /; rm -rf "$T"`))throw new Error('Java '+n+' is not available in the Termux repo (check: pkg search openjdk)')}
   j=await findJava(n,jdkRoot);if(!j)throw new Error('Java '+n+' was installed but does not run');return j}
