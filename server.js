@@ -249,7 +249,8 @@ const archName=()=>({arm64:'ARM 64 Bit',arm:'ARM 32 Bit',x64:'x86 64 Bit',ia32:'
 const memInfo=()=>{const total=os.totalmem();let avail=os.freemem();try{const m=/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo','utf8'));if(m)avail=+m[1]*1024}catch{}return{used:Math.max(0,total-avail),total}};
 const diskInfo=()=>{try{const f=fs.statfsSync(ROOT),total=f.blocks*f.bsize;return{used:Math.max(0,total-f.bfree*f.bsize),total}}catch{return{used:0,total:0}}};
 const VERSION=(()=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,'package.json'))).version}catch{return''}})();
-const nodeInfo=()=>({device:devName(),mem:memInfo(),storage:diskInfo(),arch:archName(),cores:NCPU,version:VERSION,daemon:NODE_MODE});
+let cpuPrev=null,cpuLast=0;const cpuUsed=()=>{if(cpuPrev&&Date.now()-cpuPrev.t<1000)return cpuLast;const cs=os.cpus();let idle=0,total=0;for(const c of cs){for(const v of Object.values(c.times))total+=v;idle+=c.times.idle}const p=cpuPrev;cpuPrev={t:Date.now(),idle,total};if(p&&total>p.total)cpuLast=Math.round((1-(idle-p.idle)/(total-p.total))*1000)/10;return cpuLast};cpuUsed();
+const nodeInfo=()=>({device:devName(),mem:memInfo(),storage:diskInfo(),arch:archName(),cores:NCPU,cpu:cpuUsed(),servers:servers.length,version:VERSION,daemon:NODE_MODE});
 // addresses the main panel can use to reach this node, and the one-line connect code that holds them with the secret
 const nodeUrls=()=>{const a=String(ncfg.address||'').trim();if(a)return[/^https?:\/\//.test(a)?a.replace(/\/+$/,''):SCHEME+'://'+(/:\d+$/.test(a)?a:a+':'+PORT)];
   const l=[];for(const x of Object.values(os.networkInterfaces()))for(const i of x||[])if(i.family==='IPv4'&&!i.internal)l.push(SCHEME+'://'+i.address+':'+PORT);return l.length?l:[SCHEME+'://127.0.0.1:'+PORT]};
@@ -519,7 +520,7 @@ const httpServer=(TLS?https.createServer.bind(https,TLS):http.createServer)(asyn
     const list=()=>send(res,200,Object.entries(customEggs).map(([id,d])=>({id,...d,uses:[...servers,...remote].filter(x=>x.type===id).length})));
     if(req.method==='GET')return list();
     if(req.method==='POST'){let o=b.egg!==undefined?b.egg:b;if(typeof o==='string'){try{o=JSON.parse(o)}catch{throw new Error('That is not valid JSON')}}
-      const d=cleanEgg(o),base='x_'+(d.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,24)||'egg');let id=base,n=2;while((TPL[id]&&!customEggs[id])||(customEggs[id]&&customEggs[id].name!==d.name))id=base+'-'+n++;
+      if(o&&o.meta&&/PTDL/i.test(String(o.meta.version)))o=EGG.fromPtdl(o);const d=cleanEgg(o),base='x_'+(d.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,24)||'egg');let id=base,n=2;while((TPL[id]&&!customEggs[id])||(customEggs[id]&&customEggs[id].name!==d.name))id=base+'-'+n++;
       customEggs[id]=d;saveEggs();regEgg(id,d);return list()}
     if(req.method==='DELETE'){const id=parts[2];if(!customEggs[id])throw new Error('Egg not found');if([...servers,...remote].some(x=>x.type===id))throw new Error('Servers still use this egg');delete customEggs[id];delete TPL[id];saveEggs();return list()}
     return send(res,404,'not found','text/plain')}

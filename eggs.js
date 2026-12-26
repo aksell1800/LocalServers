@@ -52,3 +52,40 @@ module.exports = {
     },
   },
 };
+
+// Pterodactyl egg (PTDL_v2 export) -> LocalServers egg. {{VAR}} in the startup becomes $VAR, variables become environment
+// variables, and the installation script runs on the first start (then the startup command runs).
+const PTDL_RESERVED = /^(PATH|HOME|SHELL|USER|LOGNAME|PWD|IFS|LD_.*|NODE_.*|SERVER_PORT|SERVER_IP|BASH_ENV|ENV|PYTHON.*|NPM_.*)$/i;
+function fromPtdl(o) {
+  const str = v => (v == null ? '' : String(v));
+  const keyMap = {};
+  const envName = raw => {
+    let k = str(raw).toUpperCase().replace(/[^A-Z0-9_]/g, '_').replace(/^[^A-Z]+/, '');
+    if (k && PTDL_RESERVED.test(k)) k = 'EGG_' + k;
+    return k.slice(0, 31);
+  };
+  const vars = (Array.isArray(o.variables) ? o.variables : []).slice(0, 20).map((v, i) => {
+    const orig = str(v && v.env_variable);
+    const key = envName(orig) || 'VAR_' + (i + 1);
+    keyMap[orig] = key;
+    return {
+      key,
+      name: (str(v && v.name).trim() || key).slice(0, 40),
+      desc: str(v && v.description).slice(0, 300),
+      def: str(v && v.default_value).replace(/[^\w .:\/@=,+~-]/g, '').slice(0, 300),
+    };
+  });
+  const toEnv = s => str(s).replace(/\{\{\s*(\w+)\s*\}\}/g, (m, n) => '$' + (keyMap[n] || (/^SERVER_(PORT|IP)$/.test(n) ? n : envName(n)) || 'VAR'));
+  const start = toEnv(o.startup).trim();
+  if (!start) throw new Error('This egg has no startup command');
+  const install = str(o.scripts && o.scripts.installation && o.scripts.installation.script).replace(/\/mnt\/server/g, '.').trim();
+  const out = {
+    name: str(o.name).trim().slice(0, 40) || 'Imported egg',
+    group: 'Pterodactyl',
+    port: /minecraft/i.test(str(o.name)) ? 25565 : 3000,
+    vars,
+  };
+  if (install) { out.startup = toEnv(install); out.then = start; } else out.startup = start;
+  return out;
+}
+module.exports.fromPtdl = fromPtdl;

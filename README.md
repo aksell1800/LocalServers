@@ -6,7 +6,7 @@
 Lightweight. No database. No <code>npm install</code>.</p>
 
 <p>
-<img src="https://img.shields.io/badge/version-v2.0.1-4f8cff?style=for-the-badge" alt="version">
+<img src="https://img.shields.io/badge/version-v2.0.2-4f8cff?style=for-the-badge" alt="version">
 <img src="https://img.shields.io/badge/Termux-Android%207%2B-10b981?style=for-the-badge" alt="Termux">
 <img src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-VPS-e95420?style=for-the-badge" alt="Ubuntu and Debian">
 <img src="https://img.shields.io/badge/Node.js-%E2%89%A518.15-3c873a?style=for-the-badge" alt="Node.js">
