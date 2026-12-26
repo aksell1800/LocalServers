@@ -161,7 +161,7 @@ function cleanVars(type,o){const out={};if(!o||typeof o!=='object')return out;co
 const primaryPort=s=>((s.ports||[]).find(p=>p.primary)||(s.ports||[])[0]||{}).port;
 const usedPorts=()=>new Set(servers.flatMap(x=>(x.ports||[]).map(p=>p.port)));
 const eggPort=t=>mc.EGGS[t]?(t==='bedrock'?19132:25565):(TPL[t]&&TPL[t].port)||3000;
-function freePort(type,taken=usedPorts()){let p=eggPort(type);while(taken.has(p)&&p<65535)p++;return p}
+function freePort(type,taken=usedPorts()){let p=eggPort(type);while((taken.has(p)||p===PORT)&&p<65535)p++;return p}
 // a port typed in Create Server: 4 to 6 digits typed, and it must be a real port (1024 to 65535) that nothing else on this node uses
 function pickPort(type,want){if(want===undefined||want===null||String(want).trim()==='')return freePort(type);const t=String(want).trim(),n=Number(t);
   if(!/^\d{4,6}$/.test(t)||n<1024||n>65535)throw new Error('Port must have 4 to 6 digits and be between 1024 and 65535');

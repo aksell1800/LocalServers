@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LocalServers</string>
+    <string name="connect_title">Connect to your panel</string>
+    <string name="connect_hint">Start LocalServers on the phone or VPS. The "server start" command shows the link. Type that link here.</string>
+    <string name="connect">Connect</string>
+</resources>

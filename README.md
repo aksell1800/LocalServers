@@ -113,6 +113,8 @@ No database, no `npm install`, no external dependencies — just Node.js.
 ## Features
 
 - **Dashboard** with live status, CPU, memory and disk usage per server
+- **Server boxes like Pterodactyl** — every server is a card with a status pill, address, live **CPU / memory / disk bars**, uptime, and quick **Start / Restart / Stop** buttons. A summary strip shows the number of servers, how many run, and the memory in use
+- **Dropdowns that work on a phone** — the themed select list no longer opens the keyboard by itself, and when the keyboard opens for the search box the list moves up and stays visible
 - **Live console** with command input and real-time CPU / memory graphs
 - **Resource limits** — set a **RAM** limit and a custom **CPU limit (%)** when creating a server, and **edit them anytime** in *Settings → Resources*
 - **Runtime** — how long a server has been running, shown as `y` years, `m` months, `w` weeks, `d` days, `h` hours, `m` minutes, `s` seconds
@@ -142,6 +144,19 @@ No database, no `npm install`, no external dependencies — just Node.js.
   - **Add-ons** tab: install plugins, mods and resource packs from [Modrinth](https://modrinth.com), filtered by your server version
 - Auto-start servers when the panel (or the phone) boots
 - **Accounts** — username + password login, two roles (**Admin** / **Member**), and the login is remembered per device/browser (stays signed in until you press *Logout*)
+
+---
+
+## Android app (Kotlin)
+
+A small Android app opens the panel as a full-screen app on your phone, with a reload / home / settings bar.
+
+- **Source:** `android/` (Kotlin, Gradle, one WebView activity, no libraries)
+- **Build:** GitHub Actions builds a debug APK on every push that changes `android/` and adds it to the run as the artifact **LocalServers-APK**. Publish a release and the APK is attached to it too (see `.github/workflows/android.yml`)
+- **Install:** download the `LocalServers-debug.apk` artifact (or the release APK), open it on the phone and allow installing from unknown sources
+- **Use:** start LocalServers on the phone or VPS, then type the panel link (`http://192.168.1.10:3000`) on the connect screen. Plain HTTP on a local network is allowed. Uploads, downloads and the back button work like in a browser
+
+To build it yourself: `cd android && gradle assembleDebug` (Java 17 and the Android SDK are needed).
 
 ---
 
@@ -362,6 +377,9 @@ LocalServers/
 ├── mc.js              # Minecraft helpers (versions, installers, Java, Modrinth add-ons)
 ├── public/
 │   └── index.html     # Web interface (single file)
+├── android/           # Kotlin app for Android (WebView panel)
+├── .github/workflows/
+│   └── android.yml    # Builds the APK and attaches it to a release
 ├── boot-setup.sh      # Termux:Boot auto-start helper
 ├── screenshots/       # Images used in the README preview
 ├── package.json
