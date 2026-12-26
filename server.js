@@ -147,6 +147,23 @@ function cleanEgg(o){if(!o||typeof o!=='object')throw new Error('Invalid egg');c
   d.vars=(Array.isArray(o.vars)?o.vars:[]).slice(0,20).map(v=>{const key=String((v&&v.key)||'');if(!/^[A-Z][A-Z0-9_]{0,30}$/.test(key)||RESERVED.test(key))throw new Error('Invalid variable name: '+key);const def=String(v.def==null?'':v.def).slice(0,300);if(!/^[\w .:\/@=,+~-]*$/.test(def))throw new Error('Invalid default value for '+key);return{key,name:str(v.name||key,40,'Variable name'),desc:str(v.desc||'',300,'Description'),def}});
   if(o.files&&typeof o.files==='object'){d.files={};for(const[k,v]of Object.entries(o.files).slice(0,5)){if(!/^[\w.-]{1,60}$/.test(k)||k.startsWith('.'))throw new Error('Invalid file name: '+k);d.files[k]=str(v,20000,'File')}}return d}
 const regEgg=(id,d)=>{TPL[id]={...d,custom:true,extra:d.files||{}}};
+// ---- Pterodactyl egg import ----
+// A Pterodactyl egg (meta, startup, config.variables, config.files) is turned into a LocalServers egg.
+// The Pterodactyl install script is not run: this panel has no Docker and no root shell.
+const isPtero=o=>!!(o&&typeof o==='object'&&!Array.isArray(o.vars)&&o.config&&typeof o.config==='object'&&(o.config.variables||o.config.files));
+const cleanDef=v=>String(v==null?'':v).replace(/\s+/g,' ').replace(/[^\w .:\/@=,+~-]/g,'').trim().slice(0,300);
+function fromPtero(o){const cv=(o.config&&o.config.variables)||{},vars=[];
+  for(const key of Object.keys(cv)){const v=cv[key]||{},k=String(v.env_variable||key).toUpperCase().replace(/[^A-Z0-9_]/g,'');if(!/^[A-Z][A-Z0-9_]{0,30}$/.test(k)||RESERVED.test(k))continue;
+    vars.push({key:k,name:String(v.name||key).slice(0,40),desc:String(v.description||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,300),def:cleanDef(v.default_value)});if(vars.length>=20)break}
+  // file contents get the variable defaults filled in, because our engine writes them as they are
+  const defs={};for(const k of Object.keys(cv))defs[String((cv[k]&&cv[k].env_variable)||k).toUpperCase()]=String((cv[k]&&cv[k].default_value)||'');
+  const files={},cf=(o.config&&o.config.files)||{};for(const name of Object.keys(cf)){const f=String(name);if(!/^[\w.-]{1,60}$/.test(f)||f.startsWith('.'))continue;
+    const c=String(cf[name]||'').replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g,(m,k)=>defs[k.toUpperCase()]!=null?defs[k.toUpperCase()]:m);if(c)files[f]=c.slice(0,20000);if(Object.keys(files).length>=5)break}
+  // {{VAR}} -> ${VAR}: our startup command runs in a shell, and the egg variables are passed as environment variables
+  const sh=s=>String(s||'').replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g,(m,k)=>k==='SERVER_MEMORY'?'{MEM}':k==='SERVER_PORT'?'$SERVER_PORT':'${'+k+'}').replace(/\s+/g,' ').trim().slice(0,4000);
+  const pv=String((cv.SERVER_PORT&&cv.SERVER_PORT.default_value)||''),n=+pv;
+  return{name:String((o.meta&&o.meta.name)||o.name||'Pterodactyl egg').slice(0,40),group:'Pterodactyl',port:/^\d{4,5}$/.test(pv)&&n>=1024&&n<=65535?n:3000,startup:sh(o.startup)||'echo "Set a startup command in the Startup tab"',vars,files}};
+const eggInput=o=>isPtero(o)?fromPtero(o):o;
 const saveEggs=()=>wr(EGGS_F,customEggs);
 for(const[id,d]of Object.entries(customEggs))regEgg(id,d);
 const eggVars=s=>((TPL[s.type]||{}).vars)||[];
@@ -161,7 +178,7 @@ function cleanVars(type,o){const out={};if(!o||typeof o!=='object')return out;co
 const primaryPort=s=>((s.ports||[]).find(p=>p.primary)||(s.ports||[])[0]||{}).port;
 const usedPorts=()=>new Set(servers.flatMap(x=>(x.ports||[]).map(p=>p.port)));
 const eggPort=t=>mc.EGGS[t]?(t==='bedrock'?19132:25565):(TPL[t]&&TPL[t].port)||3000;
-function freePort(type,taken=usedPorts()){let p=eggPort(type);while(taken.has(p)&&p<65535)p++;return p}
+function freePort(type,taken=usedPorts()){let p=eggPort(type);while((taken.has(p)||p===PORT)&&p<65535)p++;return p}
 // a port typed in Create Server: 4 to 6 digits typed, and it must be a real port (1024 to 65535) that nothing else on this node uses
 function pickPort(type,want){if(want===undefined||want===null||String(want).trim()==='')return freePort(type);const t=String(want).trim(),n=Number(t);
   if(!/^\d{4,6}$/.test(t)||n<1024||n>65535)throw new Error('Port must have 4 to 6 digits and be between 1024 and 65535');

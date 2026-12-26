@@ -78,11 +78,25 @@ textarea#ed{height:52vh;font:13px ui-monospace,monospace;white-space:pre;overflo
 .cs-btn:hover{border-color:var(--nb);filter:none}.cs-btn[aria-expanded=true]{border-color:var(--nb);box-shadow:0 0 0 3px var(--gl)}.cs-btn:disabled{opacity:.5;cursor:not-allowed}
 .cs-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cs-c{width:16px;height:16px;flex:none;color:var(--mu);transition:transform .15s}.cs-btn[aria-expanded=true] .cs-c{transform:rotate(180deg)}
 .cs-pop{position:fixed;z-index:99999;display:flex;flex-direction:column;background:var(--sf);border:1px solid var(--ln);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.35);overflow:hidden}
-.cs-q{margin:8px 8px 4px;width:calc(100% - 16px)}.cs-l{overflow:auto;padding:6px;flex:1;min-height:0}
+.cs-q{margin:8px 8px 4px;width:calc(100% - 16px);font-size:16px}.cs-l{overflow:auto;padding:6px;flex:1;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.cs-pop{overscroll-behavior:contain}
 .cs-o{padding:10px 12px;border-radius:8px;cursor:pointer;color:var(--tx);overflow-wrap:anywhere}.cs-o.cs-a{background:color-mix(in srgb,var(--nb) 16%,transparent)}.cs-o.sel{color:var(--nb);font-weight:700}.cs-o.dis{opacity:.4;cursor:not-allowed}
 .cs-g{padding:10px 12px 4px;font:600 11px ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--mu)}.cs-e{padding:12px;color:var(--mu)}
 [data-style=brutal] .cs-btn{border:2px solid var(--ln);border-radius:0;box-shadow:3px 3px 0 var(--ln);font-weight:700}[data-style=brutal] .cs-pop{border:3px solid var(--ln);border-radius:0;box-shadow:5px 5px 0 var(--ln)}[data-style=brutal] .cs-o{border-radius:0}
 [data-style=glass] .cs-btn{border-radius:12px;background:var(--sf);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}[data-style=glass] .cs-pop{border-radius:18px;background:var(--s2);-webkit-backdrop-filter:blur(24px) saturate(140%);backdrop-filter:blur(24px) saturate(140%)}
+/* Pterodactyl-style server boxes */
+.pwrap{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.pbox{margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden;cursor:pointer}
+.pin{padding:14px 16px;display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
+.phead{display:flex;align-items:center;gap:8px;min-width:0}.phead b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.pmeta{font:12px ui-monospace,monospace;color:var(--mu);overflow-wrap:anywhere}
+.prow{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--mu)}.prow b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
+.pbar{height:6px;border-radius:99px;background:var(--s2);overflow:hidden;margin-top:4px}.pbar i{display:block;height:100%;border-radius:99px;background:var(--nb);transition:width .3s}
+.pbar.ram i{background:var(--ok,#22c55e)}.pbar.dsk i{background:var(--wa,#f59e0b)}.pbar.hi i{background:var(--er,#ef4444)}
+.pbtns{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--ln);background:color-mix(in srgb,var(--sf) 70%,transparent)}
+.pbtns button{flex:1;min-height:34px;padding:2px 4px;font-size:12px}.pbtns button[disabled]{opacity:.35;cursor:not-allowed;filter:none}
+.pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:16px}.pstats .stat{margin:0}
+@media(max-width:420px){.pwrap{grid-template-columns:1fr}.pbtns button{min-height:40px;font-size:13px}}
+[data-style=brutal] .pbtns{border-top:2px solid var(--ln)}
 /* layout tidy-up */
 .stack{display:grid;gap:14px}body{font:14px/1.55 Inter,system-ui,sans-serif}#app{padding:20px 16px 96px}.nav{padding:10px max(16px,calc((100% - 968px)/2))}
 .card{padding:18px;margin-bottom:14px}.stat{padding:12px 14px}input,select,textarea{padding:11px 13px}button{min-height:40px;font-weight:600}.row{gap:10px}.pt{font-size:20px;letter-spacing:-.01em}
@@ -218,7 +232,7 @@ async function admEggs(c){const EX={name:'My Game',group:'Custom',startup:'echo 
   <div class=card style="max-width:520px"><div class=lb>Import an egg (JSON)</div><textarea id=et rows=9 class=mono placeholder="Paste the egg JSON here"></textarea><div class=row style="margin-top:8px"><button class=f1 id=ei>Import</button><label class="g btn" style="cursor:pointer;display:inline-flex;align-items:center;padding:0 16px;min-height:40px;border:1px solid var(--ln);border-radius:8px">Choose file<input type=file id=ef accept=".json,application/json" hidden></label><button class=g id=ex>Insert example</button></div>
   <p class=mu style="margin:10px 0 0">Pterodactyl egg exports (PTDL_v2 JSON) are converted automatically. Fields: <span class=mono>name</span>, <span class=mono>startup</span> (runs first), <span class=mono>then</span> (runs after it succeeds), <span class=mono>port</span>, <span class=mono>vars</span> (shown as environment variables), <span class=mono>files</span> (created in the new server) and <span class=mono>arch</span> (<span class=mono>x64</span> if it needs an x86_64 machine).</p></div>`;
   $('#ex').onclick=()=>{$('#et').value=JSON.stringify(EX,null,2)};$('#ef').onchange=async e=>{const f=e.target.files[0];if(f)$('#et').value=await f.text()};
-  $('#ei').onclick=async()=>{try{await post('/eggs',{egg:$('#et').value});toast('Egg imported');draw()}catch{}};
+  $('#ei').onclick=async()=>{const t=$('#et').value;try{await post('/eggs',{egg:t});toast(/"config"\s*:/.test(t)?'Pterodactyl egg imported and converted':'Egg imported');draw()}catch{}};
   $$('[data-d]',$('#egg')).forEach(b=>b.onclick=async()=>{if(await ask('Delete this egg?',{danger:1,ok:'Delete'})){try{await post('/eggs/'+b.dataset.d,{},'DELETE');draw()}catch{}}})};
  c.innerHTML='<div id=egg>'+LD+'</div>';await draw()}
 async function admBkd(c){const d=await J('/node/backupdest');
@@ -250,10 +264,33 @@ async function admDb(c){
  await draw()}
 async function admNode(c){
  c.innerHTML='<div id=nb>'+LD+'</div>';$('#nb').addEventListener('click',async e=>{const b=e.target.closest('[data-up]');if(!b)return;if(!await ask('Update this node?',{msg:'It pulls the latest code from GitHub and restarts. Its servers are stopped and started again.',ok:'Update'}))return;busy('Updating…');try{const r=await post('/nodes/'+b.dataset.up+'/update',{});idle();toast(r.restarting?'Updated. The node is restarting':(r.out||'Already up to date'))}catch{idle()}});
+ // click a device to see its dashboard
+ $('#nb').addEventListener('click',async e=>{if(e.target.closest('button'))return;const b=e.target.closest('[data-dev]');if(b)dash(b.dataset.dev)});
  const bar=(u,t)=>`<div class=pb><i style="width:${t?Math.min(100,u/t*100).toFixed(1):0}%"></i></div>`;
  const line=(k,v,b)=>`<div class=f style="display:block"><div class=row style="flex-wrap:nowrap"><span class=mu style="min-width:120px;flex:none">${k} :</span><b class=mono style="flex:1;word-break:break-all">${v}</b></div>${b||''}</div>`;
  const dev=n=>line('Device name',esc(n.device))+line('Memory',sz(n.mem.used)+' / '+sz(n.mem.total),bar(n.mem.used,n.mem.total))+line('Storage',sz(n.storage.used)+' / '+sz(n.storage.total),bar(n.storage.used,n.storage.total))+line('Architecture',esc(n.arch))+line('CPU Cores',n.cores);
  const quota=(k,u,t)=>line(k,u+' / '+(t?t+' MiB':INF),t?bar(u,t):'');
+ // Device dashboard: total servers, CPU use and memory use of one node (main node or a connected node)
+ const dash=async id=>{clearInterval(timer);
+  c.innerHTML='<div class=row style="max-width:520px;margin-bottom:12px"><button class=g id=dbk>← All nodes</button></div><div id=dv>'+LD+'</div>';
+  $('#dbk',c).onclick=()=>{clearInterval(timer);admNode(c)};
+  const tick=async()=>{let l=[],sv=[],info=null,on=false,name='Main node';
+   try{[l,sv]=await Promise.all([J('/nodes'),J('/servers')])}catch{}
+   const nd=id==='main'?null:l.find(x=>x.id===id);
+   if(nd){info=nd.info;on=!!nd.online;name=nd.name}else{on=true;try{info=await J('/node')}catch{on=false}}
+   if(!$('#dv',c))return;
+   if(!on||!info){$('#dv',c).innerHTML=`<div class=card style="max-width:520px"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1;word-break:break-all">${esc(name)}</b><span class="pill n">OFFLINE</span></div><p class=mu>This device cannot be reached right now.</p></div>`;return}
+   const mem=info.mem||{used:0,total:0},st=info.storage||{used:0,total:0},mine=sv.filter(s=>id==='main'?!s.node:s.node===id),run=mine.filter(s=>s.status==='running').length;
+   $('#dv',c).innerHTML=`<div class=card style="max-width:520px"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1;word-break:break-all">${esc(name)}</b><span class="pill n running">ONLINE</span></div>
+    ${line('Total Server',mine.length)}${line('Running servers',run)}
+    ${line('CPU Used',(info.cpuUsed||0).toFixed(1)+'%',bar(info.cpuUsed||0,100))}
+    ${line('Memory Used',sz(mem.used)+' / '+sz(mem.total),bar(mem.used,mem.total))}
+    ${line('Storage Used',sz(st.used)+' / '+sz(st.total),bar(st.used,st.total))}
+    ${line('Device name',esc(info.device||'-'))}${line('Architecture',esc(info.arch||'-')+' · '+(info.cores||0)+' cores')}
+    ${info.version?line('Version',esc(info.version)):''}${info.upSec?line('Device uptime',Math.floor(info.upSec/3600)+'h '+Math.floor(info.upSec%3600/60)+'m'):''}
+    ${nd?quota('RAM allocated',nd.alloc.mem,nd.memory)+quota('Storage allocated',nd.alloc.disk,nd.disk):''}<p class=mu style="margin:8px 0 0">Refreshes every 5 seconds.</p></div>`;
+  };
+  await tick();timer=setInterval(tick,5000)};
  const form=(n)=>new Promise(r=>{const d=ov();d.onclick=e=>{if(e.target===d){d.remove();r(null)}};
   d.innerHTML=`<div class=mdl><h3>${n?'Edit node':'Add node'}</h3>${n?'':'<div class=lb>Connect code</div><input id=nt autocomplete=off placeholder="Paste the code shown by the node" style="margin-bottom:12px">'}<div class=lb>Name</div><input id=nn value="${n?esc(n.name):''}" placeholder="Phone 2" style="margin-bottom:12px"><div class=lb>RAM (MiB)</div><input id=nr type=number min=0 value="${n?n.memory:2048}" style="margin-bottom:4px"><div class=mu style="margin-bottom:12px">Total RAM that servers on this node may use. 0 = unlimited.</div><div class=lb>Storage (MiB)</div><input id=nk type=number min=0 value="${n?n.disk:4096}" style="margin-bottom:4px"><div class=mu style="margin-bottom:14px">Total disk space for servers on this node. 0 = unlimited.</div><div class=row><button class=g id=x1>Cancel</button><button class=f1 id=x2>${n?'Save':'Add node'}</button></div></div>`;
   $('#x1',d).onclick=()=>{d.remove();r(null)};
@@ -324,15 +361,21 @@ function secCards(){const w=document.createElement('div');w.innerHTML='<div clas
 const ownersHtml=(s,by)=>{if(!Array.isArray(s.users))return '<span class="chip all">All members</span>';const m=s.users.map(i=>by[i]).filter(Boolean);
  return m.length?m.slice(0,3).map(u=>`<span class="chip${u.role==='admin'?' ad':''}">${esc(u.username)}</span>`).join('')+(m.length>3?'<span class=chip>+'+(m.length-3)+'</span>':''):'<span class="chip ad">Admin only</span>'};
 async function home(){clear();view();shell(1);
- app.innerHTML=`<div class=row style="margin-bottom:14px"><h2 class=pt>Server List</h2></div><div id=box>${LD}</div>`;
+ app.innerHTML=`<div class=row style="margin-bottom:14px"><h2 class=pt>Server List</h2></div><div class=pstats id=pst></div><div id=box>${LD}</div>`;
  const adm=ME&&ME.role==='admin';let ul=[],ut=0;
- const row=(s,own)=>`<div class="card h srow" onclick="srv('${s.id}')"><div class=sn><span class="dot ${s.status}"></span><div><b>${esc(s.name)}</b><div class=mu>${esc(s.desc||s.type)}${s.mcver?' · '+esc(s.mcver):''} · ${s.ip}${s.nodeName?' · node '+esc(s.nodeName):''}</div>${own?'<div style="margin-top:4px">'+own+'</div>':''}</div></div><div class=sm><div><div class=lb>CPU</div>${s.cpu}% / ${s.cpuLimit?s.cpuLimit+'%':INF}</div><div><div class=lb>Memory</div>${mb(s.ram)} / ${s.limit?s.limit+' MiB':INF}</div><div><div class=lb>Disk</div>${mb(s.disk)} / ${s.diskLimit?s.diskLimit+' MiB':INF}</div><div><div class=lb>Uptime</div>${s.status==='running'?dur(s.uptime):'-'}</div></div></div>`;
- const draw=async()=>{const l=await J('/servers');if(!$('#box'))return;
-  if(!adm){$('#box').innerHTML=l.map(s=>row(s)).join('')||'<p class=mu>No servers yet. Ask an admin to create one or give you access.</p>';return}
+ const pct=(v,m)=>m>0?Math.min(100,Math.round(v/m*100)):(v>0?6:0);
+ const bar=(v,m,cls)=>`<div class="pbar ${cls}${m>0&&pct(v,m)>=90?' hi':''}"><i style="width:${pct(v,m)}%"></i></div>`;
+ const row=(s,own)=>`<div class="card h pbox" data-s="${s.id}" onclick="srv('${s.id}')"><div class=pin><div class=phead><span class="dot ${s.status}"></span><b>${esc(s.name)}</b><span class="pill ${s.status}">${String(s.status).toUpperCase()}</span></div><div class=pmeta>${esc(s.desc||s.type)}${s.mcver?' · '+esc(s.mcver):''}<br>${esc(s.ip)}:${s.port||''}${s.nodeName?' · node '+esc(s.nodeName):''}</div>${own?'<div>'+own+'</div>':''}<div><div class=prow><span>CPU</span><b>${s.cpu}% / ${s.cpuLimit?s.cpuLimit+'%':INF}</b></div>${bar(s.cpu,s.cpuLimit||100,'cpu')}</div><div><div class=prow><span>Memory</span><b>${mb(s.ram)} / ${s.limit?s.limit+' MiB':INF}</b></div>${bar(s.ram,(s.limit||0)*1048576,'ram')}</div><div><div class=prow><span>Disk</span><b>${mb(s.disk)} / ${s.diskLimit?s.diskLimit+' MiB':INF}</b></div>${bar(s.disk,(s.diskLimit||0)*1048576,'dsk')}</div><div class=prow><span>Uptime</span><b>${s.status==='running'?dur(s.uptime):'-'}</b></div></div><div class=pbtns><button class=ok data-p=start ${s.status==='running'?'disabled':''}>Start</button><button class=wa data-p=restart ${s.status==='running'?'':'disabled'}>Restart</button><button class=er data-p=stop ${s.status==='running'?'':'disabled'}>Stop</button></div></div>`;
+ const power=async b=>{const box=b.closest('.pbox'),a=b.dataset.p;if(!box)return;b.disabled=true;try{await post('/servers/'+box.dataset.s+'/power',{action:a});toast(a==='start'?'Starting…':a==='restart'?'Restarting…':'Stopping…');setTimeout(()=>{if($('#box'))draw()},1500)}catch{b.disabled=false}};
+ const wire=()=>$$('#box [data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();power(b)});
+ const stats=l=>{const p=$('#pst');if(!p)return;const run=l.filter(s=>s.status==='running').length;
+  p.innerHTML=[[l.length,'Servers'],[run,'Running'],[l.length-run,'Offline'],[mb(l.reduce((n,s)=>n+(s.ram||0),0)),'Memory in use']].map(([v,t])=>`<div class=stat><div class=lb>${t}</div><b>${v}</b></div>`).join('')};
+ const draw=async()=>{const l=await J('/servers');if(!$('#box'))return;stats(l);
+  if(!adm){$('#box').innerHTML=l.length?'<div class=pwrap>'+l.map(s=>row(s)).join('')+'</div>':'<p class=mu>No servers yet. Ask an admin to create one or give you access.</p>';wire();return}
   if(Date.now()-ut>15000){try{ul=await J('/users')}catch{}ut=Date.now()}
   const by=Object.fromEntries(ul.map(u=>[u.id,u])),isU=s=>!Array.isArray(s.users)||s.users.some(i=>by[i]&&by[i].role==='member'),A=l.filter(s=>!isU(s)),B=l.filter(isU);
-  const sec=(t,a)=>`<div class=lb style="margin:18px 0 8px">${t} · ${a.length}</div>`+(a.map(s=>row(s,ownersHtml(s,by))).join('')||'<p class=mu style="margin:0 0 8px">None</p>');
-  $('#box').innerHTML=l.length?sec('Admin servers',A)+sec('User servers',B):'<p class=mu>No servers yet. Open the Admin icon → Server List → Create Server.</p>'};
+  const sec=(t,a)=>`<div class=lb style="margin:18px 0 8px">${t} · ${a.length}</div>`+(a.length?'<div class=pwrap>'+a.map(s=>row(s,ownersHtml(s,by))).join('')+'</div>':'<p class=mu style="margin:0 0 8px">None</p>');
+  $('#box').innerHTML=l.length?sec('Admin servers',A)+sec('User servers',B):'<p class=mu>No servers yet. Open the Admin icon → Server List → Create Server.</p>';wire()};
  await draw();timer=setInterval(draw,3000)}
 function admServer(d){const MC=['vanilla','paper','purpur','spigot','fabric','bedrock'],sel=new Set();
  d.innerHTML=`<div class=card><div class=lb>Node</div><select id=cnd><option value="">Main node (this device)</option></select><div class=mu id=cnh style="margin:4px 0 12px"></div><div class=lb>Name</div><input id=cn placeholder="my-server"><div class=lb style="margin-top:12px">Description</div><input id=cd><div class=lb style="margin-top:12px">Egg</div><select id=ct><optgroup label="Generic"><option value=node>Node.js</option><option value=python>Python</option><option value=custom>Custom (empty)</option></optgroup><optgroup label="Minecraft"><option value=vanilla>Minecraft Vanilla (Java)</option><option value=paper>Paper</option><option value=purpur>Purpur</option><option value=spigot>Spigot (BuildTools, slow)</option><option value=fabric>Fabric (mods)</option><option value=bedrock>Bedrock (PowerNukkitX)</option></optgroup><optgroup label="Rust"><option value=rust>Rust</option></optgroup><optgroup label="Source Engine"><option value=cs2>Counter-Strike 2</option><option value=gmod>Garry's Mod</option><option value=tf2>Team Fortress 2</option><option value=l4d2>Left 4 Dead 2</option><option value=css>Counter-Strike: Source</option><option value=source>Source Engine (custom)</option></optgroup><optgroup label="Voice Servers"><option value=ts3>TeamSpeak 3</option><option value=mumble>Mumble</option></optgroup></select><div class=mu id=cax style="display:none;color:var(--wa,#d97706);margin-top:6px"></div><div id=cgb style="display:none"><div class=lb style="margin-top:12px">Git repository (optional)</div><input id=cgr placeholder="https://github.com/user/repo" autocomplete=off><div class=lb style="margin-top:12px">Git branch (optional)</div><input id=cgn placeholder="main" autocomplete=off><div class=mu style="margin-top:4px">A public repository is cloned into the empty server on its first start.</div></div>
@@ -572,10 +615,11 @@ apply()})();
      const d=document.createElement('div');d.className='cs-o'+(x.o.index===sel.selectedIndex?' sel':'')+(x.dis?' dis':'');d.setAttribute('role','option');d.textContent=x.o.textContent;d.onclick=()=>{if(x.dis)return;sel.selectedIndex=x.o.index;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));close();btn.focus()};
      d.onmouseenter=()=>{act=vis.indexOf(d);mark()};list.appendChild(d);vis.push(d);d._x=x}
     if(!vis.length){const e=document.createElement('div');e.className='cs-e';e.textContent='Nothing found';list.appendChild(e)}act=Math.max(0,vis.findIndex(d=>d.classList.contains('sel')));mark(1)};
-   const mark=(sc)=>{vis.forEach((d,i)=>d.classList.toggle('cs-a',i===act));if(sc&&vis[act])vis[act].scrollIntoView({block:'nearest'})};
+   // scroll the list only: scrollIntoView also moves the page on a phone, and that page scroll closed the list
+   const mark=(sc)=>{vis.forEach((d,i)=>d.classList.toggle('cs-a',i===act));if(!sc||!vis[act])return;const lr=list.getBoundingClientRect(),dr=vis[act].getBoundingClientRect();
+     if(dr.top<lr.top)list.scrollTop-=lr.top-dr.top+4;else if(dr.bottom>lr.bottom)list.scrollTop+=dr.bottom-lr.bottom+4};
    draw();if(q)q.oninput=draw;
-   const r=btn.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,width=Math.min(Math.max(r.width,200),vw-16),below=vh-r.bottom-10,above=r.top-10,up=below<220&&above>below,maxH=Math.min(360,up?above:below);
-   pop.style.width=width+'px';pop.style.left=Math.min(Math.max(8,r.left),vw-width-8)+'px';pop.style.maxHeight=maxH+'px';if(up){pop.style.bottom=(vh-r.top+6)+'px'}else pop.style.top=(r.bottom+6)+'px';
+   place(btn,pop);
    pop.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close();btn.focus()}else if(e.key==='ArrowDown'){e.preventDefault();act=Math.min(vis.length-1,act+1);mark(1)}else if(e.key==='ArrowUp'){e.preventDefault();act=Math.max(0,act-1);mark(1)}else if(e.key==='Enter'){e.preventDefault();if(vis[act])vis[act].click()}};
    cur={sel,btn,pop};btn.setAttribute('aria-expanded','true');document.addEventListener('mousedown',onDoc,true);window.addEventListener('resize',onResize);window.addEventListener('scroll',onScroll,true);mark(1);if(q&&matchMedia('(hover:hover) and (pointer:fine)').matches)q.focus({preventScroll:true});else list.focus({preventScroll:true})}
   btn.onclick=show;btn.onkeydown=e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();show()}}}
