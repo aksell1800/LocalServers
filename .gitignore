@@ -8,3 +8,6 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+
+# node runtime fetched by CI into the app
+android/app/src/main/jniLibs/

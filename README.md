@@ -147,16 +147,28 @@ No database, no `npm install`, no external dependencies — just Node.js.
 
 ---
 
-## Android app (Kotlin)
+## Android app (Kotlin) — the phone is the server
 
-A small Android app opens the panel as a full-screen app on your phone, with a reload / home / settings bar.
+The APK runs the panel **inside the app on the phone**. It needs no Termux and no other device.
 
-- **Source:** `android/` (Kotlin, Gradle, one WebView activity, no libraries)
-- **Build:** GitHub Actions builds a debug APK on every push that changes `android/` and adds it to the run as the artifact **LocalServers-APK**. Publish a release and the APK is attached to it too (see `.github/workflows/android.yml`)
-- **Install:** download the `LocalServers-debug.apk` artifact (or the release APK), open it on the phone and allow installing from unknown sources
-- **Use:** start LocalServers on the phone or VPS, then type the panel link (`http://192.168.1.10:3000`) on the connect screen. Plain HTTP on a local network is allowed. Uploads, downloads and the back button work like in a browser
+- **What it does:** the app starts a bundled **Node.js 24 runtime for Android** with the same `server.js` panel, then shows it in a WebView on `127.0.0.1:3000`. The panel also listens on the phone's IP, so another device on the same Wi-Fi can open `http://<phone-ip>:3000`.
+- **Source:** `android/` (Kotlin, Gradle, no app libraries). The panel files are copied into the APK from this repo at build time, so the app always uses the same code.
+- **Background:** a foreground service with a wake lock keeps the panel and its servers alive when the screen is off. A notification shows it is running and can stop it.
+- **Android version:** Android 9 (API 28) or newer, arm64 phone or x86_64 emulator.
+- **Build:** GitHub Actions builds the APK on every push that changes `android/` or the panel files, and adds it as the artifact **LocalServers-APK**. A published release gets the APK attached too (`.github/workflows/android.yml`).
+- **Install:** download `LocalServers-debug.apk` from the workflow run, open it on the phone and allow installing from unknown sources. Keep the app installed: Android deletes the app data, and with it the servers, when you uninstall.
 
-To build it yourself: `cd android && gradle assembleDebug` (Java 17 and the Android SDK are needed).
+### Limits of the APK build
+
+Everything the panel needs to manage **Node.js servers** is inside the APK: node, `sh`, `tar`, `du` and `gzip` from Android itself. These eggs do **not** work in the app, because the runtimes are not in the APK:
+
+- **Minecraft** and other Java eggs — no Java runtime in the app.
+- **Python** eggs — no Python in the app.
+- `npm install`, `git clone` and `pkg`/`apt` commands — no npm, git or package manager.
+
+For those, use the Termux install instead (the section above).
+
+To build it yourself: `cd android && gradle assembleDebug` (Java 17, Android SDK, and the node runtime placed in `app/src/main/jniLibs/<abi>/libnodert.so` — the workflow shows where it comes from).
 
 ---
 
@@ -377,9 +389,9 @@ LocalServers/
 ├── mc.js              # Minecraft helpers (versions, installers, Java, Modrinth add-ons)
 ├── public/
 │   └── index.html     # Web interface (single file)
-├── android/           # Kotlin app for Android (WebView panel)
+├── android/           # Kotlin app: runs the panel and Node.js on the phone
 ├── .github/workflows/
-│   └── android.yml    # Builds the APK and attaches it to a release
+│   └── android.yml    # Builds the APK (includes the node runtime) and attaches it to a release
 ├── boot-setup.sh      # Termux:Boot auto-start helper
 ├── screenshots/       # Images used in the README preview
 ├── package.json
