@@ -113,13 +113,11 @@ No database, no `npm install`, no external dependencies — just Node.js.
 ## Features
 
 - **Dashboard** with live status, CPU, memory and disk usage per server
-- **Server boxes like Pterodactyl** — every server is a card with a status pill, address, live **CPU / memory / disk bars**, uptime, and quick **Start / Restart / Stop** buttons. A summary strip shows the number of servers, how many run, and the memory in use
-- **Dropdowns that work on a phone** — the themed select list no longer opens the keyboard by itself, and when the keyboard opens for the search box the list moves up and stays visible
 - **Live console** with command input and real-time CPU / memory graphs
 - **Resource limits** — set a **RAM** limit and a custom **CPU limit (%)** when creating a server, and **edit them anytime** in *Settings → Resources*
 - **Runtime** — how long a server has been running, shown as `y` years, `m` months, `w` weeks, `d` days, `h` hours, `m` minutes, `s` seconds
 - **Dark / light mode** — a real toggle switch in the top bar; your choice is remembered
-- **Node page and device dashboard** — device name, memory usage, storage usage and CPU architecture (ARM 64/32 Bit). Click a device to open its dashboard: **Total Server**, **CPU Used**, **Memory Used**, storage, uptime and quotas, refreshed every 5 seconds
+- **Node page** — device name, memory usage, storage usage and CPU architecture (ARM 64/32 Bit) at a glance
 - **File manager** — edit, upload, download, rename, move, copy, compress and extract (`zip`, `rar`, `tar`, `gz`, `xz`)
 - **Import from phone** — admins can copy files and folders straight from the phone's storage (default `/sdcard/Download`) into a server, which works even when the browser cannot upload a file. Run `termux-setup-storage` once first
 - **Backups** (`.tar.gz`, last 10 kept) and **Schedules** (cron: start / stop / restart / command / backup)
@@ -135,7 +133,7 @@ No database, no `npm install`, no external dependencies — just Node.js.
 - **Statistics** — CPU, memory and disk history (24 h) per server, and a searchable, downloadable console log
 - **Two-factor login (TOTP)**, **API keys** and **WebDAV** access to server files
 - **HTTPS** built in (`server tls`, or your own certificate)
-- **Move and clone** servers between nodes, **custom eggs** from JSON, **Pterodactyl egg import** (paste the whole egg JSON: variables, startup and config files are converted), **backups to S3 / WebDAV**, and **self-update**
+- **Move and clone** servers between nodes, **custom eggs** from JSON, **backups to S3 / WebDAV**, and **self-update**
 - **Multiple nodes** — run servers on other phones or VPSes with the [LocalServers-Node](https://github.com/aksell1800/LocalServers-Node) daemon. Add a node with its connect code, give it a RAM and storage quota (MiB), and pick the node when you create a server
 - **Startup automation** — new Node.js servers first run `npm install`, then switch to `npm start` by themselves (and start right away). You can set any "then" command per server in the Startup tab
 - **Minecraft eggs:** Vanilla, Paper, Purpur, Spigot (BuildTools), Fabric, Bedrock (PowerNukkitX)
@@ -144,31 +142,6 @@ No database, no `npm install`, no external dependencies — just Node.js.
   - **Add-ons** tab: install plugins, mods and resource packs from [Modrinth](https://modrinth.com), filtered by your server version
 - Auto-start servers when the panel (or the phone) boots
 - **Accounts** — username + password login, two roles (**Admin** / **Member**), and the login is remembered per device/browser (stays signed in until you press *Logout*)
-
----
-
-## Android app (Kotlin) — the phone is the server
-
-The APK runs the panel **inside the app on the phone**. It needs no Termux and no other device.
-
-- **What it does:** the app starts a bundled **Node.js 24 runtime for Android** with the same `server.js` panel, then shows it in a WebView on `127.0.0.1:3000`. The panel also listens on the phone's IP, so another device on the same Wi-Fi can open `http://<phone-ip>:3000`.
-- **Source:** `android/` (Kotlin, Gradle, no app libraries). The panel files are copied into the APK from this repo at build time, so the app always uses the same code.
-- **Background:** a foreground service with a wake lock keeps the panel and its servers alive when the screen is off. A notification shows it is running and can stop it.
-- **Android version:** Android 9 (API 28) or newer, arm64 phone or x86_64 emulator.
-- **Build:** GitHub Actions builds the APK on every push that changes `android/` or the panel files, and adds it as the artifact **LocalServers-APK**. A published release gets the APK attached too (`.github/workflows/android.yml`).
-- **Install:** download `LocalServers-debug.apk` from the workflow run, open it on the phone and allow installing from unknown sources. Keep the app installed: Android deletes the app data, and with it the servers, when you uninstall.
-
-### Limits of the APK build
-
-Everything the panel needs to manage **Node.js servers** is inside the APK: node, `sh`, `tar`, `du` and `gzip` from Android itself. These eggs do **not** work in the app, because the runtimes are not in the APK:
-
-- **Minecraft** and other Java eggs — no Java runtime in the app.
-- **Python** eggs — no Python in the app.
-- `npm install`, `git clone` and `pkg`/`apt` commands — no npm, git or package manager.
-
-For those, use the Termux install instead (the section above).
-
-To build it yourself: `cd android && gradle assembleDebug` (Java 17, Android SDK, and the node runtime placed in `app/src/main/jniLibs/<abi>/libnodert.so` — the workflow shows where it comes from).
 
 ---
 
@@ -389,9 +362,6 @@ LocalServers/
 ├── mc.js              # Minecraft helpers (versions, installers, Java, Modrinth add-ons)
 ├── public/
 │   └── index.html     # Web interface (single file)
-├── android/           # Kotlin app: runs the panel and Node.js on the phone
-├── .github/workflows/
-│   └── android.yml    # Builds the APK (includes the node runtime) and attaches it to a release
 ├── boot-setup.sh      # Termux:Boot auto-start helper
 ├── screenshots/       # Images used in the README preview
 ├── package.json
