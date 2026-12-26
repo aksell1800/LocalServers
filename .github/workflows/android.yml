@@ -1,0 +1,94 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "server.js"
+      - "eggs.js"
+      - "mc.js"
+      - "telegram.js"
+      - "public/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - "server.js"
+      - "eggs.js"
+      - "mc.js"
+      - "telegram.js"
+      - "public/**"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      # The app runs the panel itself, so it ships a real Node.js runtime for Android.
+      - name: Fetch Android Node.js runtime
+        run: |
+          set -e
+          NODE_URL="https://github.com/sigmaSd/node-android/releases/download/v24.24.0"
+          for pair in "arm64-v8a:arm64" "x86_64:x64"; do
+            abi="${pair%%:*}"
+            arch="${pair##*:}"
+            dir="android/app/src/main/jniLibs/$abi"
+            mkdir -p "$dir"
+            curl -fsSL "$NODE_URL/node-v24.24.0-android-$arch.tar.xz" -o "/tmp/node-$arch.tar.xz"
+            mkdir -p "/tmp/node-$arch"
+            tar -xJf "/tmp/node-$arch.tar.xz" -C "/tmp/node-$arch"
+            bin="$(find "/tmp/node-$arch" -type f -name node | head -1)"
+            test -n "$bin"
+            cp "$bin" "$dir/libnodert.so"
+            chmod 755 "$dir/libnodert.so"
+            file "$dir/libnodert.so" || true
+            ls -lh "$dir/libnodert.so"
+          done
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Build release APK (unsigned)
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/LocalServers-debug.apk || true
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/LocalServers-release-unsigned.apk || true
+          ls -lh out
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalServers-APK
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Attach APK to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
