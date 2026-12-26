@@ -229,10 +229,11 @@ async function admNotify(c){const d=await J('/notify');
 async function admEggs(c){const EX={name:'My Game',group:'Custom',startup:'echo "Installing…"; touch installed.flag',then:'./start.sh -port $SERVER_PORT -name "$SERVER_NAME"',port:7777,vars:[{key:'SERVER_NAME',name:'Server name',desc:'Shown to players.',def:'My Server'}],files:{'start.sh':'#!/bin/sh\necho Starting\nsleep 3600\n'}};
  const draw=async()=>{const l=await J('/eggs');if(!$('#egg'))return;
   $('#egg').innerHTML=`<div class=card style="max-width:520px"><div class=lb>Custom eggs · ${l.length}</div>${l.map(e=>`<div class=f style="display:flex;gap:10px;align-items:center"><span class=ic>${I.pkg}</span><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class=mu>${esc(e.group)} · ${e.vars.length} variables · ${e.uses} servers · <span class=mono>${esc(e.id)}</span></div></div><button class=er data-d=${e.id}>Delete</button></div>`).join('')||'<p class=mu>No custom eggs yet.</p>'}</div>
-  <div class=card style="max-width:520px"><div class=lb>Import an egg (JSON)</div><textarea id=et rows=9 class=mono placeholder="Paste the egg JSON here"></textarea><div class=row style="margin-top:8px"><button class=f1 id=ei>Import</button><label class="g btn" style="cursor:pointer;display:inline-flex;align-items:center;padding:0 16px;min-height:40px;border:1px solid var(--ln);border-radius:8px">Choose file<input type=file id=ef accept=".json,application/json" hidden></label><button class=g id=ex>Insert example</button></div>
-  <p class=mu style="margin:10px 0 0">Fields: <span class=mono>name</span>, <span class=mono>startup</span> (runs first), <span class=mono>then</span> (runs after it succeeds), <span class=mono>port</span>, <span class=mono>vars</span> (shown as environment variables), <span class=mono>files</span> (created in the new server) and <span class=mono>arch</span> (<span class=mono>x64</span> if it needs an x86_64 machine).</p></div>`;
+  <div class=card style="max-width:520px"><div class=lb>Import an egg (JSON)</div><textarea id=et rows=9 class=mono placeholder="Paste a LocalServers egg or a Pterodactyl egg here"></textarea><div class=row style="margin-top:8px"><button class=f1 id=ei>Import</button><label class="g btn" style="cursor:pointer;display:inline-flex;align-items:center;padding:0 16px;min-height:40px;border:1px solid var(--ln);border-radius:8px">Choose file<input type=file id=ef accept=".json,application/json" hidden></label><button class=g id=ex>Insert example</button></div>
+  <p class=mu style="margin:10px 0 0">Fields: <span class=mono>name</span>, <span class=mono>startup</span> (runs first), <span class=mono>then</span> (runs after it succeeds), <span class=mono>port</span>, <span class=mono>vars</span> (shown as environment variables), <span class=mono>files</span> (created in the new server) and <span class=mono>arch</span> (<span class=mono>x64</span> if it needs an x86_64 machine).</p>
+  <p class=mu style="margin:8px 0 0">A <b>Pterodactyl egg</b> works too: paste the whole egg JSON (with <span class=mono>config.variables</span>) and the panel converts it. <span class=mono>{{VAR}}</span> becomes an environment variable in the startup command. The Pterodactyl install script is not run (this panel has no Docker and no root shell), so add the server files yourself in the server Files tab.</p></div>`;
   $('#ex').onclick=()=>{$('#et').value=JSON.stringify(EX,null,2)};$('#ef').onchange=async e=>{const f=e.target.files[0];if(f)$('#et').value=await f.text()};
-  $('#ei').onclick=async()=>{try{await post('/eggs',{egg:$('#et').value});toast('Egg imported');draw()}catch{}};
+  $('#ei').onclick=async()=>{const t=$('#et').value;try{await post('/eggs',{egg:t});toast(/"config"\s*:/.test(t)?'Pterodactyl egg imported and converted':'Egg imported');draw()}catch{}};
   $$('[data-d]',$('#egg')).forEach(b=>b.onclick=async()=>{if(await ask('Delete this egg?',{danger:1,ok:'Delete'})){try{await post('/eggs/'+b.dataset.d,{},'DELETE');draw()}catch{}}})};
  c.innerHTML='<div id=egg>'+LD+'</div>';await draw()}
 async function admBkd(c){const d=await J('/node/backupdest');
@@ -264,18 +265,41 @@ async function admDb(c){
  await draw()}
 async function admNode(c){
  c.innerHTML='<div id=nb>'+LD+'</div>';$('#nb').addEventListener('click',async e=>{const b=e.target.closest('[data-up]');if(!b)return;if(!await ask('Update this node?',{msg:'It pulls the latest code from GitHub and restarts. Its servers are stopped and started again.',ok:'Update'}))return;busy('Updating…');try{const r=await post('/nodes/'+b.dataset.up+'/update',{});idle();toast(r.restarting?'Updated. The node is restarting':(r.out||'Already up to date'))}catch{idle()}});
+ // click a device to see its dashboard
+ $('#nb').addEventListener('click',async e=>{if(e.target.closest('button'))return;const b=e.target.closest('[data-dev]');if(b)dash(b.dataset.dev)});
  const bar=(u,t)=>`<div class=pb><i style="width:${t?Math.min(100,u/t*100).toFixed(1):0}%"></i></div>`;
  const line=(k,v,b)=>`<div class=f style="display:block"><div class=row style="flex-wrap:nowrap"><span class=mu style="min-width:120px;flex:none">${k} :</span><b class=mono style="flex:1;word-break:break-all">${v}</b></div>${b||''}</div>`;
  const dev=n=>line('Device name',esc(n.device))+line('Memory',sz(n.mem.used)+' / '+sz(n.mem.total),bar(n.mem.used,n.mem.total))+line('Storage',sz(n.storage.used)+' / '+sz(n.storage.total),bar(n.storage.used,n.storage.total))+line('Architecture',esc(n.arch))+line('CPU Cores',n.cores);
  const quota=(k,u,t)=>line(k,u+' / '+(t?t+' MiB':INF),t?bar(u,t):'');
+ // Device dashboard: total servers, CPU use and memory use of one node (main node or a connected node)
+ const dash=async id=>{clearInterval(timer);
+  c.innerHTML='<div class=row style="max-width:520px;margin-bottom:12px"><button class=g id=dbk>← All nodes</button></div><div id=dv>'+LD+'</div>';
+  $('#dbk',c).onclick=()=>{clearInterval(timer);admNode(c)};
+  const tick=async()=>{let l=[],sv=[],info=null,on=false,name='Main node';
+   try{[l,sv]=await Promise.all([J('/nodes'),J('/servers')])}catch{}
+   const nd=id==='main'?null:l.find(x=>x.id===id);
+   if(nd){info=nd.info;on=!!nd.online;name=nd.name}else{on=true;try{info=await J('/node')}catch{on=false}}
+   if(!$('#dv',c))return;
+   if(!on||!info){$('#dv',c).innerHTML=`<div class=card style="max-width:520px"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1;word-break:break-all">${esc(name)}</b><span class="pill n">OFFLINE</span></div><p class=mu>This device cannot be reached right now.</p></div>`;return}
+   const mem=info.mem||{used:0,total:0},st=info.storage||{used:0,total:0},mine=sv.filter(s=>id==='main'?!s.node:s.node===id),run=mine.filter(s=>s.status==='running').length;
+   $('#dv',c).innerHTML=`<div class=card style="max-width:520px"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1;word-break:break-all">${esc(name)}</b><span class="pill n running">ONLINE</span></div>
+    ${line('Total Server',mine.length)}${line('Running servers',run)}
+    ${line('CPU Used',(info.cpuUsed||0).toFixed(1)+'%',bar(info.cpuUsed||0,100))}
+    ${line('Memory Used',sz(mem.used)+' / '+sz(mem.total),bar(mem.used,mem.total))}
+    ${line('Storage Used',sz(st.used)+' / '+sz(st.total),bar(st.used,st.total))}
+    ${line('Device name',esc(info.device||'-'))}${line('Architecture',esc(info.arch||'-')+' · '+(info.cores||0)+' cores')}
+    ${info.version?line('Version',esc(info.version)):''}${info.upSec?line('Device uptime',Math.floor(info.upSec/3600)+'h '+Math.floor(info.upSec%3600/60)+'m'):''}
+    ${nd?quota('RAM allocated',nd.alloc.mem,nd.memory)+quota('Storage allocated',nd.alloc.disk,nd.disk):''}<p class=mu style="margin:8px 0 0">Refreshes every 5 seconds.</p></div>`;
+  };
+  await tick();timer=setInterval(tick,5000)};
  const form=(n)=>new Promise(r=>{const d=ov();d.onclick=e=>{if(e.target===d){d.remove();r(null)}};
   d.innerHTML=`<div class=mdl><h3>${n?'Edit node':'Add node'}</h3>${n?'':'<div class=lb>Connect code</div><input id=nt autocomplete=off placeholder="Paste the code shown by the node" style="margin-bottom:12px">'}<div class=lb>Name</div><input id=nn value="${n?esc(n.name):''}" placeholder="Phone 2" style="margin-bottom:12px"><div class=lb>RAM (MiB)</div><input id=nr type=number min=0 value="${n?n.memory:2048}" style="margin-bottom:4px"><div class=mu style="margin-bottom:12px">Total RAM that servers on this node may use. 0 = unlimited.</div><div class=lb>Storage (MiB)</div><input id=nk type=number min=0 value="${n?n.disk:4096}" style="margin-bottom:4px"><div class=mu style="margin-bottom:14px">Total disk space for servers on this node. 0 = unlimited.</div><div class=row><button class=g id=x1>Cancel</button><button class=f1 id=x2>${n?'Save':'Add node'}</button></div></div>`;
   $('#x1',d).onclick=()=>{d.remove();r(null)};
   $('#x2',d).onclick=()=>{const o={name:$('#nn',d).value,memory:$('#nr',d).value,disk:$('#nk',d).value};if(!n){o.token=$('#nt',d).value;if(!o.token.trim())return toast('Paste the connect code',1)}d.remove();r(o)}});
  const draw=async()=>{const [m,l]=await Promise.all([J('/node'),J('/nodes')]);if(!$('#nb'))return;
   $('#nb').innerHTML=`<div class=row style="max-width:520px;margin-bottom:12px"><div class=lb style="margin:0;flex:1">Nodes · ${l.length+1}</div><button class=f1 id=an>Add node</button></div>
-  <div class=card style="max-width:520px"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1">Main node</b><span class="pill n running">THIS DEVICE</span></div>${dev(m)}</div>`+
-  l.map(n=>`<div class=card style="max-width:520px"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1;word-break:break-all">${esc(n.name)}</b><span class="pill n ${n.online?'running':''}">${n.online?'ONLINE':'OFFLINE'}</span></div>
+  <div class=card data-dev=main style="max-width:520px;cursor:pointer"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1">Main node</b><span class="pill n running">THIS DEVICE</span></div>${dev(m)}</div>`+
+  l.map(n=>`<div class=card data-dev=${n.id} style="max-width:520px;cursor:pointer"><div class=row style="flex-wrap:nowrap;margin-bottom:6px"><b style="flex:1;word-break:break-all">${esc(n.name)}</b><span class="pill n ${n.online?'running':''}">${n.online?'ONLINE':'OFFLINE'}</span></div>
    <div class=mu style="word-break:break-all;margin-bottom:6px">${esc(n.url)}${n.online?' · '+n.latency+' ms':''}${n.error?'<br><span style="color:var(--er)">'+esc(n.error)+'</span>':''}</div>
    ${n.info?line('Device name',esc(n.info.device))+line('Architecture',esc(n.info.arch)+' · '+n.info.cores+' cores'):''}
    ${n.info&&n.info.version?line('Version',esc(n.info.version)):''}${n.hist&&n.hist.length>1?`<div class=mu style="margin:8px 0 4px">Memory use of the device, last hour</div>${miniSpark(n.hist.map(x=>x.m*100))}`:''}${n.warn?'<p style="color:var(--wa,#d97706);margin:8px 0">This node is above 90% of its quota.</p>':''}${quota('RAM allocated',n.alloc.mem,n.memory)}${quota('Storage allocated',n.alloc.disk,n.disk)}${line('Servers',n.alloc.count)}
@@ -571,12 +595,14 @@ apply()})();
 (()=>{const nv=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value'),ni=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'selectedIndex');let cur=null;
  const close=()=>{if(!cur)return;cur.pop.remove();cur.btn.setAttribute('aria-expanded','false');document.removeEventListener('mousedown',onDoc,true);window.removeEventListener('resize',close);window.removeEventListener('scroll',onScroll,true);if(cur.offVp)cur.offVp();cur=null};
  // the on-screen keyboard shrinks visualViewport, so the list must fit above it and follow it
- const vp=window.visualViewport,touch=matchMedia('(pointer:coarse)').matches;
+ const vp=window.visualViewport,touch=('ontouchstart' in window)||(navigator.maxTouchPoints||0)>0||(matchMedia('(pointer:coarse)').matches);
  const vw=()=>Math.round((vp&&vp.width)||innerWidth),vh=()=>Math.round((vp&&vp.height)||innerHeight),vtop=()=>Math.round((vp&&vp.offsetTop)||0);
  function place(btn,pop){const r=btn.getBoundingClientRect(),W=vw(),H=vh(),T=vtop(),width=Math.min(Math.max(r.width,200),W-16),below=T+H-r.bottom-10,above=r.top-T-10,up=below<240&&above>below,maxH=Math.max(150,Math.min(380,up?above:below));
   pop.style.width=width+'px';pop.style.left=Math.max(8,Math.min(r.left,W-width-8))+'px';pop.style.maxHeight=maxH+'px';
   if(up)pop.style.top=Math.max(T+8,r.top-maxH-6)+'px';else pop.style.top=(r.bottom+6)+'px'}
- const onDoc=e=>{if(cur&&!cur.pop.contains(e.target)&&!cur.btn.contains(e.target))close()},onScroll=e=>{if(cur&&!cur.pop.contains(e.target))close()};
+ const onDoc=e=>{if(cur&&!cur.pop.contains(e.target)&&!cur.btn.contains(e.target))close()};
+ // a page scroll (the on-screen keyboard, or a jump to the selected row) must move the list, not drop it
+ const onScroll=e=>{if(!cur||cur.pop.contains(e.target))return;const r=cur.btn.getBoundingClientRect();if(r.bottom<0||r.top>vh())return close();place(cur.btn,cur.pop)};
  function enhance(sel){if(sel.dataset.cs||sel.multiple||sel.size>1)return;sel.dataset.cs='1';
   const w=document.createElement('div');w.className='cs';w.style.cssText=sel.style.cssText;sel.style.cssText='';const btn=document.createElement('button');btn.type='button';btn.className='cs-btn';btn.setAttribute('aria-haspopup','listbox');btn.setAttribute('aria-expanded','false');
   sel.after(w);w.append(btn,sel);sel.classList.add('cs-native');sel.tabIndex=-1;
@@ -591,7 +617,9 @@ apply()})();
      const d=document.createElement('div');d.className='cs-o'+(x.o.index===sel.selectedIndex?' sel':'')+(x.dis?' dis':'');d.setAttribute('role','option');d.textContent=x.o.textContent;d.onclick=()=>{if(x.dis)return;sel.selectedIndex=x.o.index;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));close();btn.focus()};
      d.onmouseenter=()=>{act=vis.indexOf(d);mark()};list.appendChild(d);vis.push(d);d._x=x}
     if(!vis.length){const e=document.createElement('div');e.className='cs-e';e.textContent='Nothing found';list.appendChild(e)}act=Math.max(0,vis.findIndex(d=>d.classList.contains('sel')));mark(1)};
-   const mark=(sc)=>{vis.forEach((d,i)=>d.classList.toggle('cs-a',i===act));if(sc&&vis[act])vis[act].scrollIntoView({block:'nearest'})};
+   // scroll the list only: scrollIntoView also moves the page on a phone, and that page scroll closed the list
+   const mark=(sc)=>{vis.forEach((d,i)=>d.classList.toggle('cs-a',i===act));if(!sc||!vis[act])return;const lr=list.getBoundingClientRect(),dr=vis[act].getBoundingClientRect();
+     if(dr.top<lr.top)list.scrollTop-=lr.top-dr.top+4;else if(dr.bottom>lr.bottom)list.scrollTop+=dr.bottom-lr.bottom+4};
    draw();if(q)q.oninput=draw;
    place(btn,pop);
    pop.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close();btn.focus()}else if(e.key==='ArrowDown'){e.preventDefault();act=Math.min(vis.length-1,act+1);mark(1)}else if(e.key==='ArrowUp'){e.preventDefault();act=Math.max(0,act-1);mark(1)}else if(e.key==='Enter'){e.preventDefault();if(vis[act])vis[act].click()}};

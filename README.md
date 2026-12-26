@@ -119,7 +119,7 @@ No database, no `npm install`, no external dependencies — just Node.js.
 - **Resource limits** — set a **RAM** limit and a custom **CPU limit (%)** when creating a server, and **edit them anytime** in *Settings → Resources*
 - **Runtime** — how long a server has been running, shown as `y` years, `m` months, `w` weeks, `d` days, `h` hours, `m` minutes, `s` seconds
 - **Dark / light mode** — a real toggle switch in the top bar; your choice is remembered
-- **Node page** — device name, memory usage, storage usage and CPU architecture (ARM 64/32 Bit) at a glance
+- **Node page and device dashboard** — device name, memory usage, storage usage and CPU architecture (ARM 64/32 Bit). Click a device to open its dashboard: **Total Server**, **CPU Used**, **Memory Used**, storage, uptime and quotas, refreshed every 5 seconds
 - **File manager** — edit, upload, download, rename, move, copy, compress and extract (`zip`, `rar`, `tar`, `gz`, `xz`)
 - **Import from phone** — admins can copy files and folders straight from the phone's storage (default `/sdcard/Download`) into a server, which works even when the browser cannot upload a file. Run `termux-setup-storage` once first
 - **Backups** (`.tar.gz`, last 10 kept) and **Schedules** (cron: start / stop / restart / command / backup)
@@ -135,7 +135,7 @@ No database, no `npm install`, no external dependencies — just Node.js.
 - **Statistics** — CPU, memory and disk history (24 h) per server, and a searchable, downloadable console log
 - **Two-factor login (TOTP)**, **API keys** and **WebDAV** access to server files
 - **HTTPS** built in (`server tls`, or your own certificate)
-- **Move and clone** servers between nodes, **custom eggs** from JSON, **backups to S3 / WebDAV**, and **self-update**
+- **Move and clone** servers between nodes, **custom eggs** from JSON, **Pterodactyl egg import** (paste the whole egg JSON: variables, startup and config files are converted), **backups to S3 / WebDAV**, and **self-update**
 - **Multiple nodes** — run servers on other phones or VPSes with the [LocalServers-Node](https://github.com/aksell1800/LocalServers-Node) daemon. Add a node with its connect code, give it a RAM and storage quota (MiB), and pick the node when you create a server
 - **Startup automation** — new Node.js servers first run `npm install`, then switch to `npm start` by themselves (and start right away). You can set any "then" command per server in the Startup tab
 - **Minecraft eggs:** Vanilla, Paper, Purpur, Spigot (BuildTools), Fabric, Bedrock (PowerNukkitX)
