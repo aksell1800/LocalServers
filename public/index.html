@@ -117,71 +117,12 @@ input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--n
 [data-style=material] button:not(.f1):not(.er){background:color-mix(in srgb,var(--nb) 14%,transparent);border-color:transparent}
 [data-style=material] .nav{box-shadow:0 2px 4px rgba(0,0,0,.2)}
 
-/* style: terminal */
-:root[data-style=terminal]{--bg:#000;--sf:#030a03;--s2:#071207;--ln:#1f5f2a;--tx:#37ff6b;--mu:#2fae4f;--navbg:#000}
-:root[data-style=terminal][data-theme=light]{--bg:#eefbe9;--sf:#fff;--s2:#e0f3d6;--ln:#2d7a3c;--tx:#0b3d14;--mu:#2d6b3a;--navbg:#eefbe9}
-[data-style=terminal] *{font-family:ui-monospace,Menlo,Consolas,monospace!important}
-[data-style=terminal] .card,[data-style=terminal] .stat,[data-style=terminal] .mdl{border:1px solid var(--ln);border-radius:0}
-[data-style=terminal] button,[data-style=terminal] input,[data-style=terminal] select,[data-style=terminal] textarea{border-radius:0;border:1px solid var(--nb)}
-[data-style=terminal] .lb{color:var(--nb)}
-
 /* style: hand-drawn */
 :root[data-style=handdrawn]{--bg:#22211e;--sf:#2c2a26;--s2:#37342e;--ln:#e8e2d2;--tx:#ece6d6;--mu:#b5ad9a;--navbg:#22211e}
 :root[data-style=handdrawn][data-theme=light]{--bg:#f7f3e8;--sf:#fffdf7;--s2:#f1ead8;--ln:#2b2b2b;--tx:#2b2b2b;--mu:#5a5a5a;--navbg:#f7f3e8}
 [data-style=handdrawn] .card,[data-style=handdrawn] .stat,[data-style=handdrawn] .mdl{border:2px solid var(--ln);border-radius:255px 18px 225px 20px/18px 225px 18px 255px;box-shadow:2px 3px 0 var(--ln)}
 [data-style=handdrawn] button,[data-style=handdrawn] input,[data-style=handdrawn] select,[data-style=handdrawn] textarea{border:2px solid var(--ln);border-radius:12px 4px 14px 5px/5px 14px 4px 12px}
 [data-style=handdrawn] .lb,[data-style=handdrawn] b{font-family:"Segoe Print","Comic Sans MS",cursive}
-
-/* style: y2k chrome */
-:root[data-style=y2k]{--bg:#0b0f22;--sf:#161c38;--s2:#20294d;--ln:#9fb4df;--tx:#f1f6ff;--mu:#a6b8de;--navbg:rgba(11,15,34,.8)}
-:root[data-style=y2k][data-theme=light]{--bg:#dfe8fb;--sf:#f6f9ff;--s2:#e4ecfb;--ln:#7d8db3;--tx:#1b2440;--mu:#4a5a84;--navbg:rgba(223,232,251,.8)}
-[data-style=y2k] body{background:linear-gradient(135deg,#1a1f3d,#3b1d5c 40%,#0d3b4f 75%,#1a1f3d)}
-[data-style=y2k] .card,[data-style=y2k] .stat,[data-style=y2k] .mdl{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.02) 40%,rgba(0,0,0,.2)),var(--sf);border:1px solid #c8d6f0;border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 16px rgba(0,0,0,.35)}
-[data-style=y2k] button.g{background:linear-gradient(#ffffff,#c9d3e6 48%,#9aa7c4 52%,#e6edf9);color:#1b2440;border:1px solid #7d8db3;border-radius:999px;font-weight:700;text-shadow:0 1px 0 #fff}
-[data-style=y2k] button.g:hover{box-shadow:0 0 12px rgba(255,255,255,.6)}
-
-/* style: bauhaus */
-:root[data-style=bauhaus]{--bg:#111;--sf:#1b1b1b;--s2:#2a2a2a;--ln:#f4ecd8;--tx:#f4ecd8;--mu:#bdb59b;--navbg:#111}
-:root[data-style=bauhaus][data-theme=light]{--bg:#f4ecd8;--sf:#fff;--s2:#efe6cc;--ln:#111;--tx:#111;--mu:#333;--navbg:#f4ecd8}
-[data-style=bauhaus] .card,[data-style=bauhaus] .stat,[data-style=bauhaus] .mdl{border:3px solid var(--ln);border-radius:0;box-shadow:8px 8px 0 #d62828}
-[data-style=bauhaus] button,[data-style=bauhaus] input,[data-style=bauhaus] select,[data-style=bauhaus] textarea{border:3px solid var(--ln);border-radius:0;font-weight:800}
-[data-style=bauhaus] button{text-transform:uppercase;letter-spacing:.04em;box-shadow:4px 4px 0 var(--ln)}
-[data-style=bauhaus] button:active{transform:translate(4px,4px);box-shadow:none}
-[data-style=bauhaus] .nav{border-bottom:6px solid #f2c200}
-
-/* style: pixel art */
-:root[data-style=pixel]{--bg:#1a1c2c;--sf:#253047;--s2:#333c57;--ln:#f4f4f4;--tx:#f4f4f4;--mu:#94b0c2;--navbg:#1a1c2c}
-:root[data-style=pixel][data-theme=light]{--bg:#e8f1f8;--sf:#fff;--s2:#d6e4f0;--ln:#1a1c2c;--tx:#1a1c2c;--mu:#3d5a73;--navbg:#e8f1f8}
-[data-style=pixel] body,[data-style=pixel] button,[data-style=pixel] input{font-family:ui-monospace,Menlo,monospace}
-[data-style=pixel] img{image-rendering:pixelated}
-[data-style=pixel] .card,[data-style=pixel] .stat,[data-style=pixel] .mdl{border:3px solid var(--ln);border-radius:0;box-shadow:4px 0 0 #000,-4px 0 0 #000,0 4px 0 #000,0 -4px 0 #000}
-[data-style=pixel] button,[data-style=pixel] input,[data-style=pixel] select,[data-style=pixel] textarea{border:2px solid var(--ln);border-radius:0;box-shadow:3px 3px 0 #000}
-[data-style=pixel] button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
-
-/* style: aurora gradient */
-:root[data-style=aurora]{--bg:#070b1a;--sf:rgba(255,255,255,.06);--s2:rgba(20,28,60,.7);--ln:rgba(120,255,220,.22);--tx:#eaf7ff;--mu:#9fc3d6;--navbg:rgba(7,11,26,.5)}
-:root[data-style=aurora][data-theme=light]{--bg:#eaf6fb;--sf:rgba(255,255,255,.6);--s2:rgba(255,255,255,.85);--ln:rgba(20,120,140,.2);--tx:#0c2232;--mu:#3d6276;--navbg:rgba(234,246,251,.55)}
-[data-style=aurora] body{background:radial-gradient(circle at 20% 10%,rgba(64,224,208,.25),transparent 45%),radial-gradient(circle at 85% 80%,rgba(139,92,246,.25),transparent 50%),linear-gradient(120deg,#0b1a2e,#0e3b4a,#1d1a4f,#0b2e3a);background-size:auto,auto,300% 300%;animation:aurora 18s ease infinite}
-@keyframes aurora{0%{background-position:0 0,0 0,0% 50%}50%{background-position:0 0,0 0,100% 50%}100%{background-position:0 0,0 0,0% 50%}}
-[data-style=aurora] .card,[data-style=aurora] .stat,[data-style=aurora] .mdl{backdrop-filter:blur(16px) saturate(140%);border-radius:16px}
-@media (prefers-reduced-motion:reduce){[data-style=aurora] body{animation:none}}
-
-/* style: vaporwave */
-:root[data-style=vaporwave]{--bg:#1b0b2e;--sf:#2a1245;--s2:#3a1a5c;--ln:#ff71ce;--tx:#fdf0ff;--mu:#b89ad6;--navbg:#1b0b2e}
-:root[data-style=vaporwave][data-theme=light]{--bg:#ffe3f6;--sf:#fff3fb;--s2:#ffd1ef;--ln:#c04bb0;--tx:#3a0f4d;--mu:#7a3f94;--navbg:#ffe3f6}
-[data-style=vaporwave] body{background:linear-gradient(#2a0a4a 0%,#7b2cbf 45%,#ff71ce 80%,#ffb3e6 100%) fixed}
-[data-style=vaporwave] body::before{content:"";position:fixed;left:0;right:0;bottom:0;height:40%;background-image:linear-gradient(rgba(255,113,206,.5) 1px,transparent 1px),linear-gradient(90deg,rgba(255,113,206,.5) 1px,transparent 1px);background-size:40px 40px;transform:perspective(300px) rotateX(60deg);transform-origin:bottom;pointer-events:none;z-index:-1}
-[data-style=vaporwave] .card,[data-style=vaporwave] .stat,[data-style=vaporwave] .mdl{border-radius:12px;border:1px solid var(--ln);box-shadow:0 0 14px rgba(255,113,206,.3)}
-[data-style=vaporwave] .lb{color:#5ee7ff}
-
-/* style: manga */
-:root[data-style=manga]{--bg:#0c0c0c;--sf:#161616;--s2:#222;--ln:#fafafa;--tx:#fafafa;--mu:#aaa;--navbg:#0c0c0c}
-:root[data-style=manga][data-theme=light]{--bg:#fafafa;--sf:#fff;--s2:#f0f0f0;--ln:#111;--tx:#111;--mu:#444;--navbg:#fff}
-[data-style=manga] .card{border:3px solid var(--ln);border-radius:4px;background-image:radial-gradient(circle,rgba(0,0,0,.05) 1px,transparent 1.5px);background-size:6px 6px}
-[data-style=manga] .stat,[data-style=manga] .mdl{border:3px solid var(--ln);border-radius:4px}
-[data-style=manga] button,[data-style=manga] input,[data-style=manga] select,[data-style=manga] textarea{border:2px solid var(--ln);border-radius:4px;font-weight:800}
-[data-style=manga] button{text-transform:uppercase;box-shadow:3px 3px 0 var(--ln)}
-[data-style=manga] .lb{font-weight:800;color:var(--tx)}
 </style></head><body><div class="nav" id="nav"><div class="brand"><b></b><span id="bn" style="color:inherit"></span></div><div id="links" style="display:none"><a class="ic " data-p="servers" role="button" tabindex="0" title="Servers" aria-label="Servers" onclick="home()" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></a><a class="ic adm" data-p="admin" role="button" tabindex="0" title="Admin Panel" aria-label="Admin Panel" onclick="adminPage()" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 9-5.2"/><circle cx="18" cy="17" r="2.5"/><path d="M18 12.5v1.2M18 20.3v1.2M13.9 14.8l1 .6M21.1 19.6l1 .6M13.9 19.2l1-.6M21.1 14.4l1-.6"/></svg></a><a class="ic " data-p="acct" role="button" tabindex="0" title="Account" aria-label="Account" onclick="acct()" onkeydown="if(event.key==='Enter')this.click()"><span class="av" id="uav"></span></a><a class="ic " data-p="out" role="button" tabindex="0" title="Logout" aria-label="Logout" onclick="logout()" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></a></div></div><div id="app"></div><script>
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],app=$('#app');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -612,7 +553,7 @@ function card(){const d=document.createElement('div');d.className='card';d.style
   d.innerHTML=`<div class=stack><div><b>Appearance</b><div class=mu>Saved on this device only.</div></div>
   <div><div class=lb>Language</div>${seg('lang',[['en','English'],['id','Bahasa Indonesia'],['vi','Tiếng Việt'],['zh','中文']])}</div>
   <div><div class=lb>Mode</div><div class=seg>${[['dark','Dark'],['light','Light']].map(([m,t])=>`<button data-mode=${m} class="g ${R.dataset.theme===m?'on':''}">${t}</button>`).join('')}</div></div>
-  <div><div class=lb>Style</div>${seg('style',[['precision','Precision Dark'],['brutal','Neo-Brutalism'],['glass','Tactile Glass'],['material','Material You'],['terminal','Terminal'],['handdrawn','Hand-drawn'],['y2k','Y2K Chrome'],['bauhaus','Bauhaus'],['pixel','Pixel Art'],['aurora','Aurora Gradient'],['vaporwave','Vaporwave'],['manga','Manga']])}</div>
+  <div><div class=lb>Style</div>${seg('style',[['precision','Precision Dark'],['brutal','Neo-Brutalism'],['glass','Tactile Glass'],['material','Material You'],['handdrawn','Hand-drawn']])}</div>
   <div><div class=lb>Color accent</div><div class=sws>${['#4f8cff','#8b5cf6','#ec4899','#ef4444','#f59e0b','#10b981','#06b6d4'].map(c=>`<button data-c="${c}" style="background:${c}" class="${c===L.accent?'on':''}" aria-label="${c}"></button>`).join('')}<input type=color value="${L.accent}" aria-label="Custom color"></div></div>
   <div><div class=lb>Custom background</div><input type=file accept="image/*"></div>
   <div><div class=lb>Background size</div>${seg('fit',[['cover','Cover'],['contain','Contain'],['stretch','Stretch'],['custom','Custom (tiled)']])}</div>
